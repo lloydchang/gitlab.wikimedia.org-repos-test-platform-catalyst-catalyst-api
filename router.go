@@ -1,7 +1,9 @@
 package main
 
 import (
+    "errors"
     "github.com/gin-gonic/gin"
+    "github.com/go-playground/validator/v10"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
     "net/http"
@@ -17,10 +19,33 @@ func RunRouter(address string) {
 }
 
 func setUpRouter() *gin.Engine {
+    gin.SetMode(gin.ReleaseMode)
     router := gin.Default()
+    router.Use(addErrorsToResponse)
+
     router.GET(Prefix+"/health", func(c *gin.Context) { c.Status(200) })
     router.POST(Prefix+"/environments", createEnv)
     return router
+}
+
+func addErrorsToResponse(c *gin.Context) {
+    c.Next()
+
+    if len(c.Errors) > 0 {
+        var errs []string
+        for _, err := range c.Errors {
+            unwrappedErr := err.Err
+            var valErrors validator.ValidationErrors
+            if errors.As(unwrappedErr, &valErrors) {
+                for _, valErr := range valErrors {
+                    errs = append(errs, valErr.Error())
+                }
+            } else {
+                errs = append(errs, unwrappedErr.Error())
+            }
+        }
+        c.JSON(c.Writer.Status(), gin.H{"errors": errs})
+    }
 }
 
 func createEnv(c *gin.Context) {
