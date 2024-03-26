@@ -1,14 +1,19 @@
 package main
 
 import (
+    "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/backend/kubernetes"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
-var Repository *persistence.Repository
+var (
+    Repository *persistence.Repository
+    HelmClient *kubernetes.HelmClient
+)
 
 func main() {
     setUpPersistence()
+    HelmClient = kubernetes.NewHelmClient()
     RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
 }
 
