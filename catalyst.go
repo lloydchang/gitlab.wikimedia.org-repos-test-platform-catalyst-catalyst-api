@@ -3,7 +3,6 @@ package main
 import (
     "errors"
     "fmt"
-    "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/backend/kubernetes"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 )
@@ -26,7 +25,7 @@ func CreateEnvironmentAsync(env *model.Environment) error {
         }
     }
 
-    err = kubernetes.DeployChart("mediawiki", env)
+    err = HelmClient.DeployChart("mediawiki", env)
     if err != nil {
         env.Status = model.EnvFailed
         errUpd := Repository.UpdateEnv(env)
