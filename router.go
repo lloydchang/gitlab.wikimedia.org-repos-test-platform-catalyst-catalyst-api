@@ -1,67 +1,75 @@
 package main
 
 import (
-    "errors"
-    "github.com/gin-gonic/gin"
-    "github.com/go-playground/validator/v10"
-    "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-    "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-    "net/http"
+	"errors"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
 const Prefix = "/api/"
 
 func RunRouter(address string) {
-    router := setUpRouter()
+	router := setUpRouter()
 
-    err := router.Run(address)
-    utils.HandleError(err)
+	err := router.Run(address)
+	utils.HandleError(err)
 }
 
 func setUpRouter() *gin.Engine {
-    gin.SetMode(gin.ReleaseMode)
-    router := gin.Default()
-    router.Use(addErrorsToResponse)
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.Default()
+	router.Use(addErrorsToResponse)
 
-    router.GET(Prefix+"/health", func(c *gin.Context) { c.Status(200) })
-    router.POST(Prefix+"/environments", createEnv)
-    return router
+	router.GET(Prefix+"/health", func(c *gin.Context) { c.Status(200) })
+	router.GET(Prefix+"/environments", getEnvs)
+	router.POST(Prefix+"/environments", createEnv)
+	return router
 }
 
 func addErrorsToResponse(c *gin.Context) {
-    c.Next()
+	c.Next()
 
-    if len(c.Errors) > 0 {
-        var errs []string
-        for _, err := range c.Errors {
-            unwrappedErr := err.Err
-            var valErrors validator.ValidationErrors
-            if errors.As(unwrappedErr, &valErrors) {
-                for _, valErr := range valErrors {
-                    errs = append(errs, valErr.Error())
-                }
-            } else {
-                errs = append(errs, unwrappedErr.Error())
-            }
-        }
-        c.JSON(c.Writer.Status(), gin.H{"errors": errs})
-    }
+	if len(c.Errors) > 0 {
+		var errs []string
+		for _, err := range c.Errors {
+			unwrappedErr := err.Err
+			var valErrors validator.ValidationErrors
+			if errors.As(unwrappedErr, &valErrors) {
+				for _, valErr := range valErrors {
+					errs = append(errs, valErr.Error())
+				}
+			} else {
+				errs = append(errs, unwrappedErr.Error())
+			}
+		}
+		c.JSON(c.Writer.Status(), gin.H{"errors": errs})
+	}
 }
 
 func createEnv(c *gin.Context) {
-    var env model.Environment
-    if err := c.BindJSON(&env); err != nil {
-        c.AbortWithStatus(http.StatusBadRequest)
-        return
-    }
+	var env model.Environment
+	if err := c.BindJSON(&env); err != nil {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
 
-    if err := CreateEnvironmentAsync(&env); err != nil {
-        if _, ok := err.(DuplicateEnv); ok {
-            _ = c.AbortWithError(http.StatusBadRequest, err)
-        } else {
-            c.AbortWithStatus(http.StatusInternalServerError)
-        }
-    } else {
-        c.JSON(http.StatusAccepted, env)
-    }
+	if err := CreateEnvironmentAsync(&env); err != nil {
+		if _, ok := err.(DuplicateEnv); ok {
+			_ = c.AbortWithError(http.StatusBadRequest, err)
+		} else {
+			c.AbortWithStatus(http.StatusInternalServerError)
+		}
+	} else {
+		c.JSON(http.StatusAccepted, env)
+	}
+}
+
+func getEnvs(c *gin.Context) {
+	var allenvs []model.Environment
+	GetEnvironments(&allenvs)
+	c.JSON(http.StatusOK, allenvs)
 }
