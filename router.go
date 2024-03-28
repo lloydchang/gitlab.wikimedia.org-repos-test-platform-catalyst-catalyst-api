@@ -8,24 +8,33 @@ import (
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
     "log"
     "net/http"
+    "os"
+    "strconv"
 )
-
-const Prefix = "/api/"
 
 func RunRouter(address string) {
     router := setUpRouter()
-
     err := router.Run(address)
     utils.HandleError(err)
 }
 
 func setUpRouter() *gin.Engine {
+    Token = os.Getenv("AUTH_TOKEN")
+    // Useful for dev
+    skipAuth, err := strconv.ParseBool(utils.GetEnv("SKIP_AUTH", "false"))
+    utils.HandleError(err)
+
     gin.SetMode(gin.ReleaseMode)
     router := gin.Default()
     router.Use(addErrorsToResponse)
 
-    router.GET(Prefix+"/health", func(c *gin.Context) { c.Status(200) })
-    router.POST(Prefix+"/environments", createEnv)
+    authorized := router.Group("/api")
+    if !skipAuth {
+        authorized.Use(TokenAuth)
+    }
+    authorized.GET("/health", func(c *gin.Context) { c.Status(200) })
+    authorized.POST("/environments", createEnv)
+
     return router
 }
 
