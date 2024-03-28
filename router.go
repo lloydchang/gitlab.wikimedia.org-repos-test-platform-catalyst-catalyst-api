@@ -56,7 +56,7 @@ func createEnv(c *gin.Context) {
     }
 
     if err := CreateEnvironmentAsync(&env); err != nil {
-        if _, ok := err.(DuplicateEnv); ok {
+        if _, ok := err.(ClientError); ok {
             _ = c.AbortWithError(http.StatusBadRequest, err)
         } else {
             c.AbortWithStatus(http.StatusInternalServerError)

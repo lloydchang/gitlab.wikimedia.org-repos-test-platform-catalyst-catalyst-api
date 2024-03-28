@@ -4,12 +4,14 @@ import (
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
     "helm.sh/helm/v3/pkg/action"
+    "helm.sh/helm/v3/pkg/chart"
     "helm.sh/helm/v3/pkg/chart/loader"
     "helm.sh/helm/v3/pkg/cli"
     "helm.sh/helm/v3/pkg/release"
     "log"
     "os"
     "os/user"
+    "strings"
 )
 
 type HelmClient struct {
@@ -38,20 +40,25 @@ func NewHelmClient() *HelmClient {
     return helmClient
 }
 
-func (hc *HelmClient) DeployChart(chartName string, env *model.Environment) error {
+func (hc *HelmClient) DeployChart(
+    chartName string,
+    env *model.Environment,
+    overrides map[string]string,
+) error {
     chartPath, err := utils.GetChartPath(chartName)
     if err != nil {
         return err
     }
-    chart, err := loader.Load(chartPath)
+    chrt, err := loader.Load(chartPath)
     if err != nil {
         return err
     }
+    applyOverrides(chrt, overrides)
 
     if hc.releaseExists(env.Name) {
         client := action.NewUpgrade(hc.actionConfig)
         client.Namespace = hc.settings.Namespace()
-        rel, err := client.Run(env.Name, chart, chart.Values)
+        rel, err := client.Run(env.Name, chrt, chrt.Values)
         if err != nil {
             return err
         }
@@ -60,7 +67,7 @@ func (hc *HelmClient) DeployChart(chartName string, env *model.Environment) erro
         client := action.NewInstall(hc.actionConfig)
         client.ReleaseName = env.Name
         client.Namespace = hc.settings.Namespace()
-        rel, err := client.Run(chart, chart.Values)
+        rel, err := client.Run(chrt, chrt.Values)
         if err != nil {
             return err
         }
@@ -83,4 +90,21 @@ func (hc *HelmClient) getRelease(relName string) (*release.Release, error) {
         return nil, err
     }
     return rel, nil
+}
+
+func applyOverrides(chart *chart.Chart, overrides map[string]string) {
+    for key, val := range overrides {
+        var node map[string]interface{}
+        nesting := strings.Split(key, ".")
+
+        if len(nesting) > 1 {
+            node = chart.Values[nesting[0]].(map[string]interface{})
+            for _, nodeName := range nesting[1 : len(nesting)-1] {
+                node = node[nodeName].(map[string]interface{})
+            }
+            node[nesting[len(nesting)-1]] = val
+        } else {
+            chart.Values[nesting[0]] = val
+        }
+    }
 }

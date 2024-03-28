@@ -5,6 +5,7 @@ import (
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
     gmysql "gorm.io/driver/mysql"
     "gorm.io/gorm"
+    "gorm.io/gorm/schema"
     "os"
 )
 
@@ -16,7 +17,11 @@ func GetMysqlDBConnection() (*gorm.DB, error) {
     dbName := utils.GetEnv("DB_DATABASE", "catalyst")
     dsParams := "?charset=utf8mb4&parseTime=True&loc=Local"
     dsn := username + ":" + password + "@tcp(" + host + ":" + port + ")/" + dbName + dsParams
-    db, err := gorm.Open(gmysql.Open(dsn), &gorm.Config{})
+    db, err := gorm.Open(gmysql.Open(dsn), &gorm.Config{
+        NamingStrategy: schema.NamingStrategy{
+            SingularTable: true,
+        },
+    })
     if err != nil {
         return nil, err
     }

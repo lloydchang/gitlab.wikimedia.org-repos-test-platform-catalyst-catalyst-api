@@ -12,25 +12,30 @@ type Repository struct {
 func NewRepository(db *gorm.DB) (*Repository, error) {
     repo := Repository{db}
     // Create/migrate DB tables
-    err := repo.AutoMigrate(&model.Environment{})
+    err := repo.AutoMigrate(
+        &model.Environment{},
+        &model.EnvValues{},
+        &model.MediawikiCore{},
+    )
     if err != nil {
         return nil, err
     }
     return &repo, nil
 }
 
-func (rep *Repository) CreateEnv(env *model.Environment) error {
-    res := rep.Create(env)
+// Save Upsert-type function
+func (rep *Repository) Save(env *model.Environment) error {
+    res := rep.Omit("IngressUrls").Save(env)
     if res.Error != nil {
         return res.Error
     }
-    return nil
-}
 
-func (rep *Repository) UpdateEnv(env *model.Environment) error {
-    res := rep.Updates(env)
+    // For now, the only ingress URL is the one for MediaWiki
+    ingressUrls := []string{env.Values.MediawikiCore.Ingress}
+    res = rep.Model(env).Update("IngressUrls", ingressUrls)
     if res.Error != nil {
         return res.Error
     }
+
     return nil
 }
