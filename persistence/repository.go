@@ -19,16 +19,9 @@ func NewRepository(db *gorm.DB) (*Repository, error) {
     return &repo, nil
 }
 
-func (rep *Repository) CreateEnv(env *model.Environment) error {
-    res := rep.Create(env)
-    if res.Error != nil {
-        return res.Error
-    }
-    return nil
-}
-
-func (rep *Repository) UpdateEnv(env *model.Environment) error {
-    res := rep.Updates(env)
+// SaveEnv Upsert-type function
+func (rep *Repository) SaveEnv(env *model.Environment) error {
+    res := rep.Save(env)
     if res.Error != nil {
         return res.Error
     }

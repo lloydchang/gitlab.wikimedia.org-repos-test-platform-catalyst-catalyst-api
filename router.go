@@ -6,6 +6,7 @@ import (
     "github.com/go-playground/validator/v10"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+    "log"
     "net/http"
 )
 
@@ -56,9 +57,11 @@ func createEnv(c *gin.Context) {
     }
 
     if err := CreateEnvironmentAsync(&env); err != nil {
-        if _, ok := err.(DuplicateEnv); ok {
+        if _, ok := err.(ClientError); ok {
             _ = c.AbortWithError(http.StatusBadRequest, err)
         } else {
+            //TODO: We should look into adding a structured logging library/framework
+            log.Printf("%v", err)
             c.AbortWithStatus(http.StatusInternalServerError)
         }
     } else {

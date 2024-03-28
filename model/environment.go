@@ -1,6 +1,7 @@
 package model
 
 import (
+    "encoding/json"
     "time"
 )
 
@@ -14,8 +15,9 @@ const (
 )
 
 type Environment struct {
-    ID        int64     `json:"id" gorm:"primarykey"`
-    Name      string    `json:"name" binding:"required" gorm:"unique"`
-    Status    string    `json:"status"`
-    CreatedAt time.Time `json:"created_at"` // UTC
+    ID        uint            `json:"id" gorm:"primarykey"`
+    Name      string          `json:"name" binding:"required" gorm:"unique" gorm:"type:varchar(80)"`
+    Status    string          `json:"status" gorm:"type:varchar(20)"`
+    CreatedAt time.Time       `json:"created_at"` // UTC
+    Values    json.RawMessage `json:"values" binding:"required"`
 }

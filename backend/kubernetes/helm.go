@@ -43,15 +43,23 @@ func (hc *HelmClient) DeployChart(chartName string, env *model.Environment) erro
     if err != nil {
         return err
     }
-    chart, err := loader.Load(chartPath)
+    chrt, err := loader.Load(chartPath)
     if err != nil {
         return err
     }
 
+    envValues := model.JSON(env.Values).AsObject()
+    if envValues.Err != nil {
+        return envValues.Err
+    }
+    // TODO: If the list of chart values from the env is not exhaustive, Helm will emit an error
+    // We should control that as a client error
+    chrt.Values = envValues.ObjImpl
+
     if hc.releaseExists(env.Name) {
         client := action.NewUpgrade(hc.actionConfig)
         client.Namespace = hc.settings.Namespace()
-        rel, err := client.Run(env.Name, chart, chart.Values)
+        rel, err := client.Run(env.Name, chrt, chrt.Values)
         if err != nil {
             return err
         }
@@ -60,7 +68,7 @@ func (hc *HelmClient) DeployChart(chartName string, env *model.Environment) erro
         client := action.NewInstall(hc.actionConfig)
         client.ReleaseName = env.Name
         client.Namespace = hc.settings.Namespace()
-        rel, err := client.Run(chart, chart.Values)
+        rel, err := client.Run(chrt, chrt.Values)
         if err != nil {
             return err
         }

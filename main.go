@@ -9,9 +9,11 @@ import (
 var (
     Repository *persistence.Repository
     HelmClient *kubernetes.HelmClient
+    Domain     string
 )
 
 func main() {
+    Domain = utils.GetEnv("DOMAIN", ".catalyst.wmcloud.org")
     setUpPersistence()
     HelmClient = kubernetes.NewHelmClient()
     RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
