@@ -1,0 +1,366 @@
+openapi: 3.0.0
+info:
+  title: Catalyst API
+  version: 0.0.0
+  description: Deploy (mediawiki) Helm charts for CI and testing
+servers:
+  - url: "https://catalyst-api.wmcloud.org/"
+security:
+  - ApiKeyAuth: []
+paths:
+  /charts:
+    get:
+      summary: List available charts
+      tags: [charts]
+      operationId: listCharts
+      responses:
+        '200':
+          description: A list of available Helm charts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Chart'
+
+  /charts/{chartName}:
+    get:
+      summary: Get chart details
+      tags: [charts]
+      operationId: getChartDetails
+      parameters:
+        - name: chartName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detailed information about a specific chart.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChartDetails'
+        '404':
+          description: Chart not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /environments:
+    get:
+      summary: List all environments
+      tags: [environments]
+      operationId: listEnvironments
+      responses:
+        '200':
+          description: A list of all environments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Environment'
+    post:
+      summary: Create a new environment
+      tags: [environments]
+      operationId: createEnvironment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewEnvironmentRequest'
+      responses:
+        '202':
+          description: Environment creation request accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Environment'
+        '400':
+          description: Invalid configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict, web proxy or environment name already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /environments/{environmentId}:
+    get:
+      summary: Get environment details
+      tags: [environments]
+      operationId: getEnvironmentDetails
+      parameters:
+        - name: environmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detailed information about a specific environment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Environment'
+        '404':
+          description: Environment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Stop and delete environment
+      tags: [environments]
+      operationId: deleteEnvironment
+      parameters:
+        - name: environmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Environment successfully deleted.
+        '410':
+          description: Environment already deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /environments/{environmentId}/logs:
+    get:
+      summary: Get recent logs from all containers in the environment
+      tags: [environments]
+      operationId: getEnvironmentLogs
+      parameters:
+        - name: environmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: "The id of the environment to fetch logs from"
+      responses:
+        '200':
+          description: Logs from all containers within the specified environment, grouped by container with timestamps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LogsCollection'
+        '404':
+          description: Environment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /environments/{environmentId}/events:
+    get:
+      summary: Get recent events for all kubernetes objects in the environment
+      tags: [environments]
+      operationId: getEnvironmentEvents
+      parameters:
+        - name: environmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: "The id of the environment to fetch events from"
+      responses:
+        '200':
+          description: Events from all objects within the specified environment, ordered by time
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KubernetesEvent'
+        '404':
+          description: Environment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authentication
+      description: "Expected format for the API key is 'ApiKey your-api-key'"
+  schemas:
+    Chart:
+      type: object
+      description: "a chart that Catalyst can deploy"
+      properties:
+        name:
+          type: string
+          description: "the name of a chart"
+          example: "mediawiki"
+        description:
+          type: string
+          description: "a short description of the chart"
+          example: "mediawiki and extensions"
+        gitRepo:
+          type: string
+          description: "URL to the git repo for the chart"
+          example: "https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts"
+        directory:
+          type: string
+          description: path in the chart repo where chart lives
+          example: mediawiki
+
+    ChartDetails:
+      type: object
+      description: "details of a chart that Catalyst can deploy"
+      allOf:
+        - $ref: '#/components/schemas/Chart'
+      properties:
+        defaultValues:
+          type: object
+          additionalProperties: true
+          description: "value names and their defaults"
+          example: |
+            {
+              "mediawikiCore": {
+                "ref": "master",
+                "ingress": "change-me.wmcloud.org"
+              },
+              "extensions": {
+                "thanks": {
+                  "enable": false,
+                  "ref": "master"
+                }
+              },
+              "skins": {
+                "vector": {
+                  "enable": true,
+                  "default": true,
+                  "ref": "master"
+                }
+              }
+            }
+
+    Environment:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/NewEnvironmentRequest'      
+      properties:
+        id:
+          type: integer
+          description: the auto-assigned ID of the environment
+          example: 42
+        status:
+          type: string
+          description: the state of the deployment onto kubernetes
+          enum:
+            - starting
+            - running
+            - stopped
+            - failed
+          example: starting
+
+    NewEnvironmentRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: the user specified name of the environment (must be unique to other names)
+          example: "mw-abcd1234"
+        chartName:
+          type: string
+          description: the canonical name of the chart to be deployed
+          example: "mediawiki"
+        values:
+          type: object
+          additionalProperties: true
+          description: "Custom configuration values for the Helm chart. If a value is unspecified, the chart default will be used"
+          example: |
+            {
+              "mediawikiCore": {
+                "ref": "abcd1234",
+                "ingress": "mv-abcd1234.wmcloud.org"
+              },
+              "extensions": {
+                "thanks": {
+                  "enable": true
+                }
+              }
+            }
+    LogsCollection:
+      type: object
+      properties:
+        pod:
+          type: string
+          description: "The name of a pod"
+          example: "mediawiki-cbc889965-wf4ld"
+        container:
+          type: string
+          description: "the name of the container in the pod"
+          example: "mw-web"
+        logs:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+                description: "The timestamp of the log entry"
+                example: "2024-03-12T19:11:43Z"
+              log:
+                type: string
+                description: "The log message"
+                example: "Beep boop beep"
+      description: "A collection of logs from a container, with each log entry including a timestamp and log message"
+    KubernetesEvent:
+      type: object
+      properties:
+        lastTimestamp:
+          type: string
+          description: at what time the event was last updated
+          format: date-time
+          example: "2024-03-12T19:11:43Z"
+        type:
+          type: string
+          description: the type of event, normally "Normal" or "Warning"
+          example: Normal
+        reason:
+          type: string
+          description: the short reason/description of the event
+          example: WaitForFirstConsumer
+        object:
+          type: string
+          description: the kubernetes object for which the event applies
+          example: "persistentvolumeclaim/mw-abcd1234-mw-pv-claim"
+        message:
+          type: string
+          description: the complete message of the event
+          example: "waiting for first consumer to be created before binding"
+      description: "A collection of events from the namespace of the environemtn"
+    Error:
+      type: object
+      description: an error response from the API
+      properties:
+        statusCode:
+          type: integer
+          description: HTTP status code
+          format: int32
+          example: 404
+        statusText:
+          type: string
+          description: the name/description of the statusCode
+          example: Not Found
+        details:
+          type: string
+          description: details behind the error
+          example: "Chart with name BadChartName not found."
