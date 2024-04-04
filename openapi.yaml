@@ -116,6 +116,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+          '410':
+          description: Environment deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       summary: Stop and delete environment
       tags: [environments]
@@ -129,6 +135,12 @@ paths:
       responses:
         '200':
           description: Environment successfully deleted.
+        '404':
+          description: Environment does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '410':
           description: Environment already deleted
           content:
@@ -265,8 +277,8 @@ components:
           enum:
             - starting
             - running
-            - stopped
             - failed
+            - deleting
           example: starting
 
     NewEnvironmentRequest:
@@ -361,6 +373,8 @@ components:
           description: the name/description of the statusCode
           example: Not Found
         details:
-          type: string
-          description: details behind the error
-          example: "Chart with name BadChartName not found."
+          type: array
+          items:
+            type: string
+            description: details behind the error
+            example: "Chart with name BadChartName not found."
