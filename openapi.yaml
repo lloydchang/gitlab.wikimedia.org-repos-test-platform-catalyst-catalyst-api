@@ -116,7 +116,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          '410':
+        '410':
           description: Environment deleted
           content:
             application/json:
