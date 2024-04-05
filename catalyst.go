@@ -5,6 +5,8 @@ import (
     "fmt"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
     "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
+    "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+    "strconv"
     "strings"
 )
 
@@ -61,6 +63,12 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 }
 
 func validate(env *model.Environment) error {
+    //TODO: Temporary flag so the current version of the code can be used with the only existing
+    // mediawiki chart. Should be removed once the chart is updated
+    if skip, _ := strconv.ParseBool(utils.GetEnv("SKIP_VALIDATION", "true")); skip {
+        return nil
+    }
+
     //TODO: The chart we are using at the moment (mediawiki) does not contain this value yet. Needs
     // to be updated/replaced
     coreIngress, err := model.JSON(env.Values).AsObject().Get("mediawikiCore").GetVal("ingress")
