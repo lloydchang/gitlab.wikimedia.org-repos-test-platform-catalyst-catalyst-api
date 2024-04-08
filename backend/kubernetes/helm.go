@@ -8,6 +8,7 @@ import (
 	"helm.sh/helm/v3/pkg/cli"
 	"helm.sh/helm/v3/pkg/release"
 	"log"
+	"maps"
 	"os"
 	"os/user"
 )
@@ -48,13 +49,7 @@ func (hc *HelmClient) DeployChart(chartName string, env *model.Environment) erro
 		return err
 	}
 
-	envValues := model.JSON(env.Values).AsObject()
-	if envValues.Err != nil {
-		return envValues.Err
-	}
-	// TODO: If the list of chart values from the env is not exhaustive, Helm will emit an error
-	// We should control that as a client error
-	chrt.Values = envValues.ObjImpl
+	maps.Copy(chrt.Values, env.ValuesAsObject.ObjImpl)
 
 	if hc.releaseExists(env.Name) {
 		client := action.NewUpgrade(hc.actionConfig)

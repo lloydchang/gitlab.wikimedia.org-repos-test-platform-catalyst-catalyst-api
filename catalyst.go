@@ -3,12 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
 type ClientError interface {
@@ -27,6 +25,14 @@ type InvalidDomain struct {
 
 func (id InvalidDomain) isClientError() {}
 
+func GetEnvironments() (*[]model.Environment, error) {
+	allEnvs, err := Repository.GetEnvs()
+	if err != nil {
+		return nil, err
+	}
+	return allEnvs, nil
+}
+
 // CreateEnvironmentAsync Function will deploy the environment to the target cluster, but will not wait to confirm that
 // creation was successful
 func CreateEnvironmentAsync(env *model.Environment) error {
@@ -41,7 +47,6 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 	err = Repository.SaveEnv(env)
 
 	if err != nil {
-		//NOTE: Maybe we should allow repeated names?
 		if persistence.IsDuplicateEntry(err) {
 			return DuplicateEnv{fmt.Errorf("environment %s already exists", env.Name)}
 		} else {
@@ -64,15 +69,7 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 }
 
 func validate(env *model.Environment) error {
-	//TODO: Temporary flag so the current version of the code can be used with the only existing
-	// mediawiki chart. Should be removed once the chart is updated
-	if skip, _ := strconv.ParseBool(utils.GetEnv("SKIP_VALIDATION", "true")); skip {
-		return nil
-	}
-
-	//TODO: The chart we are using at the moment (mediawiki) does not contain this value yet. Needs
-	// to be updated/replaced
-	coreIngress, err := model.JSON(env.Values).AsObject().Get("mediawikiCore").GetVal("ingress")
+	coreIngress, err := env.ValuesAsObject.Get("mediawikiCore").GetVal("ingress")
 	if err != nil {
 		return err
 	}
@@ -84,12 +81,4 @@ func validate(env *model.Environment) error {
 	}
 
 	return nil
-}
-
-func GetEnvironments() (*[]model.Environment, error) {
-	allEnvs, err := Repository.GetEnvs()
-	if err != nil {
-		return allEnvs, err
-	}
-	return allEnvs, nil
 }
