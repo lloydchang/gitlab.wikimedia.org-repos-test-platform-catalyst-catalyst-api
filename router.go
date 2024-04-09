@@ -2,14 +2,15 @@ package main
 
 import (
 	"errors"
-	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator/v10"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
 func RunRouter(address string) {
@@ -33,6 +34,7 @@ func setUpRouter() *gin.Engine {
 		authorized.Use(TokenAuth)
 	}
 	authorized.GET("/health", func(c *gin.Context) { c.Status(200) })
+	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 
 	return router
@@ -76,4 +78,9 @@ func createEnv(c *gin.Context) {
 	} else {
 		c.JSON(http.StatusAccepted, env)
 	}
+}
+
+func getEnvs(c *gin.Context) {
+	envs, _ := GetEnvironments()
+	c.JSON(http.StatusOK, envs)
 }

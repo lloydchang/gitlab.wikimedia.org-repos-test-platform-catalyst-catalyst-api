@@ -27,3 +27,12 @@ func (rep *Repository) SaveEnv(env *model.Environment) error {
 	}
 	return nil
 }
+
+func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
+	var env []model.Environment
+	res := rep.Find(&env)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	return &env, nil
+}

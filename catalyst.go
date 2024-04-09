@@ -3,11 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-	"strconv"
-	"strings"
 )
 
 type ClientError interface {
@@ -83,4 +84,12 @@ func validate(env *model.Environment) error {
 	}
 
 	return nil
+}
+
+func GetEnvironments() (*[]model.Environment, error) {
+	allEnvs, err := Repository.GetEnvs()
+	if err != nil {
+		return allEnvs, err
+	}
+	return allEnvs, nil
 }
