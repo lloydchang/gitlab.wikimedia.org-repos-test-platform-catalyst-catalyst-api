@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 	"log"
 	"net/http"
 	"os"
@@ -12,6 +14,8 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
+
+var customValidator *validation.CustomValidations
 
 func RunRouter(address string) {
 	router := setUpRouter()
@@ -37,6 +41,8 @@ func setUpRouter() *gin.Engine {
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 
+	customValidator = validation.SetupCustomValidations(Domain)
+
 	return router
 }
 
@@ -50,7 +56,12 @@ func addErrorsToResponse(c *gin.Context) {
 			var valErrors validator.ValidationErrors
 			if errors.As(unwrappedErr, &valErrors) {
 				for _, valErr := range valErrors {
-					errs = append(errs, valErr.Error())
+					customErrKey := fmt.Sprintf("%s:%s", valErr.Field(), valErr.Tag())
+					if customErr, ok := customValidator.ValidationErrors[customErrKey]; ok {
+						errs = append(errs, customErr.Error())
+					} else {
+						errs = append(errs, valErr.Error())
+					}
 				}
 			} else {
 				errs = append(errs, unwrappedErr.Error())

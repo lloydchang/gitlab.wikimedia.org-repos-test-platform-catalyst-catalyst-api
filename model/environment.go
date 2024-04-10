@@ -18,7 +18,7 @@ type Environment struct {
 	ID             uint            `json:"id" gorm:"primarykey"`
 	Name           string          `json:"name" binding:"required" gorm:"unique" gorm:"type:varchar(80)"`
 	Status         string          `json:"status" gorm:"type:varchar(20)"`
-	CreatedAt      time.Time       `json:"created_at"` // UTC
-	Values         json.RawMessage `json:"values" binding:"required"`
+	CreatedAt      time.Time       `json:"createdAt"` // UTC
+	Values         json.RawMessage `json:"values" binding:"required,validvalues"`
 	ValuesAsObject Object          `json:"-" gorm:"-"`
 }
