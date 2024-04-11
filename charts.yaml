@@ -1,0 +1,6 @@
+# List of charts known by Catalyst
+charts:
+  - name: mediawiki
+    description: "mediawiki and extensions"
+    gitRepo: https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts
+    directory: mediawiki

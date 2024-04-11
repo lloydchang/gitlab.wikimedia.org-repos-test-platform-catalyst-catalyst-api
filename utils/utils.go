@@ -2,7 +2,6 @@ package utils
 
 import (
 	"errors"
-	"fmt"
 	"os"
 )
 
@@ -11,15 +10,6 @@ func GetEnv(key, def string) string {
 		return value
 	}
 	return def
-}
-
-func GetChartPath(name string) (string, error) {
-	chartsLocation := GetEnv("CHARTS_LOCATION", "./charts/")
-	chartPath := chartsLocation + name
-	if FileExists(chartPath) {
-		return chartPath, nil
-	}
-	return "", fmt.Errorf(`unknown chart "%s"`, name)
 }
 
 func FileExists(file string) bool {

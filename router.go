@@ -41,7 +41,9 @@ func setUpRouter() *gin.Engine {
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 
-	customValidator = validation.SetupCustomValidations(Domain)
+	customValidator = validation.SetupCustomValidations(validation.Context{
+		KnownCharts: KnownCharts,
+	})
 
 	return router
 }

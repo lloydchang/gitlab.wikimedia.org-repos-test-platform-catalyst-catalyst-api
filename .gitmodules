@@ -1,3 +1,0 @@
-[submodule "charts"]
-	path = charts
-	url = https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts.git

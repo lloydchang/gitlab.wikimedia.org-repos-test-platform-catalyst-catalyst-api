@@ -41,8 +41,7 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 		}
 	}
 
-	//TODO: Need to handle other charts in the future
-	err = HelmClient.DeployChart("mediawiki", env)
+	err = HelmClient.DeployChart(env)
 	if err != nil {
 		env.Status = model.EnvFailed
 		errUpd := Repository.SaveEnv(env)
