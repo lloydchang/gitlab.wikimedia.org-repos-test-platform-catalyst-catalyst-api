@@ -49,30 +49,6 @@ test-api:
         --set app.db.password=${DB_PASS} \
         --set app.db.host=${DB_HOST} \
         --set app.db.database=${DB_DATABASE} \
-        --set app.openstack.credsId=${OS_APPLICATION_CREDENTIAL_ID} \
-        --set app.openstack.credsSecret=${OS_APPLICATION_CREDENTIAL_SECRET}
-
-upgrade-api:
-  stage: upgrade
-  tags: [ catalyst-control-plane ]
-  image:
-    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
-    entrypoint: [""]
-  script:
-    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
-    - latest_api_image=$(cat latest_images/catalyst-api)repos/qte/catalyst/catalyst-api:api-deploy-agent
-    - |
-      helm upgrade --install --namespace control-plane --create-namespace \
-        catalyst-api ./catalyst-api \
-        --set image.tag=$latest_api_image --set ingress.hostname=api.catalyst.wmcloud.org \
-        --set app.db.username=${DB_USERNAME} \
-        --set app.db.password=${DB_PASS} \
-        --set app.db.host=${DB_HOST} \
-        --set app.db.database=${DB_DATABASE} \
-        --set app.openstack.credsId=${OS_APPLICATION_CREDENTIAL_ID} \
-        --set app.openstack.credsSecret=${OS_APPLICATION_CREDENTIAL_SECRET}
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
 
 
 deploy:
@@ -90,10 +66,3 @@ deploy:
         --set app.db.password=${DB_PASS} \
         --set app.db.host=${DB_HOST} \
         --set app.db.database=${DB_DATABASE} \
-        --set app.openstack.credsId=${OS_APPLICATION_CREDENTIAL_ID} \
-        --set app.openstack.credsSecret=${OS_APPLICATION_CREDENTIAL_SECRET}
-  tags: [ catalyst-control-plane ]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
-
-
