@@ -8,6 +8,7 @@ default:
 
 stages:
   - test
+  - setup
   - publish
   - deploy
 
@@ -19,6 +20,30 @@ unit:
   extends: .kokkuri:build-and-run-image
   variables:
     BUILD_VARIANT: test
+
+get-latest-images:
+  stage: setup
+  image:
+    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/curl-jq
+  script:
+    - |
+      function latest_tag {
+        IFS=" " read -r -a tags <<< "$(curl -s https://docker-registry.wikimedia.org/v2/$1/tags/list | jq -r '.tags | @tsv')"
+        json="["
+        for tag in $tags
+        do
+        date=$(curl -sL docker-registry.wikimedia.org/v2/$1/manifests/$tag | jq -r ".history[0].v1Compatibility" | jq ".created")
+        json+='{"tag":"'$tag'", "date":'$date"},"
+        done;
+        valid_json=${json::-1}']'
+        echo $valid_json | jq -r 'sort_by(.date, .tag) | reverse | .[1].tag'
+      }
+    - mkdir latest_images
+    - latest_tag repos/qte/catalyst/catalyst-api | tee latest_images/catalyst-api
+  artifacts:
+    paths:
+      - latest_images/
+
 
 publish:
   stage: publish
