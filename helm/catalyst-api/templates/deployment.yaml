@@ -20,16 +20,10 @@ spec:
         - containerPort: 8080
         env:
         - name: DB_USER
-          value: "{{ .Values.app.db.username }}"
+          value: "{{ .Values.mariadb.auth.username }}"
         - name: DB_PASS
-          value: "{{ .Values.app.db.password }}"
+          value: "{{ .Values.mariadb.auth.password }}"
         - name: DB_HOST
-          value: "{{ .Values.app.db.host }}"
+          value: "{{ .Release.Name }}-{{ .Values.app.db.host }}"
         - name: DB_DATABASE
-          value: "{{ .Values.app.db.database }}"
-        - name: OS_APPLICATION_CREDENTIAL_ID
-          value: "{{ .Values.app.openstack.credsId }}"
-        - name: OS_APPLICATION_CREDENTIAL_SECRET
-          value: "{{ .Values.app.openstack.credsSecret }}"
-        - name: CLOUD_DOMAIN
-          value: "{{ .Values.app.openstack.domain }}"
+          value: "{{ .Values.mariadb.auth.database }}"

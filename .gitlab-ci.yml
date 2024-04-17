@@ -7,8 +7,8 @@ default:
     - kubernetes
 
 stages:
-  - test
   - setup
+  - test
   - publish
   - deploy
 
@@ -58,36 +58,19 @@ publish:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
 
-test-api:
-  stage: test
-  image:
-    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
-    entrypoint: [""]
-  script:
-    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
-    - latest_api_image=$(cat latest_images/catalyst-api)
-    - |
-      helm upgrade --install --dry-run --namespace control-plane --create-namespace \
-        catalyst-api ./catalyst-api \
-        --set image.tag=$latest_api_image --set ingress.hostname=api.catalyst.wmcloud.org \
-        --set app.db.username=${DB_USERNAME} \
-        --set app.db.password=${DB_PASS} \
-        --set app.db.host=${DB_HOST} \
-        --set app.db.database=${DB_DATABASE} \
-
-
 deploy:
   stage: deploy
   image:
     name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
     entrypoint: [""]
+  tags:
+    - trusted
   script:
     - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
     - |
       helm upgrade --install --namespace control-plane --create-namespace \
         catalyst-api ./helm/catalyst-api \
         --set image.tag=${CI_COMMIT_SHORT_SHA} --set ingress.hostname=api.catalyst.wmcloud.org \
-        --set app.db.username=${DB_USER} \
-        --set app.db.password=${DB_PASS} \
+        --set mariadb.auth.username=${DB_USER} \
+        --set mariadb.auth.password=${DB_PASS} \
         --set app.db.host=${DB_HOST} \
-        --set app.db.database=${DB_DATABASE} \
