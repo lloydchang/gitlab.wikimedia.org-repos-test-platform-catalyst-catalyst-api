@@ -88,3 +88,23 @@ func (obj Object) Set(key string, val any) Object {
 		return Object{nil, err}
 	}
 }
+
+// DeepMerge obj2 into obj1 (i.e. obj2 values take precedence)
+func (obj1 Object) DeepMerge(obj2 Object) {
+	if obj1.Err != nil || obj2.Err != nil {
+		return
+	}
+	deepMerge(obj1.ObjImpl, obj2.ObjImpl)
+}
+
+func deepMerge(dst map[string]any, src map[string]any) {
+	for key, val := range src {
+		dstN, notDstLeaf := dst[key].(map[string]any)
+		srcN, notSrcLeaf := val.(map[string]any)
+		if notDstLeaf && notSrcLeaf {
+			deepMerge(dstN, srcN)
+		} else {
+			dst[key] = val
+		}
+	}
+}

@@ -8,7 +8,6 @@ import (
 	"helm.sh/helm/v3/pkg/cli"
 	"helm.sh/helm/v3/pkg/release"
 	"log"
-	"maps"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -81,7 +80,12 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 		return err
 	}
 
-	maps.Copy(chrt.Values, env.ValuesAsObject.ObjImpl)
+	// Apply overrides from environment to the chart values
+	chartValues := model.Object{
+		ObjImpl: chrt.Values,
+		Err:     nil,
+	}
+	chartValues.DeepMerge(env.ValuesAsObject)
 
 	if hc.releaseExists(env.Name) {
 		client := action.NewUpgrade(hc.actionConfig)
