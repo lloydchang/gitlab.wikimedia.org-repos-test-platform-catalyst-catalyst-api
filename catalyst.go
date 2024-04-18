@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 )
@@ -23,6 +25,11 @@ func GetEnvironments() (*[]model.Environment, error) {
 		return nil, err
 	}
 	return allEnvs, nil
+}
+
+func GetCharts() ([]kubernetes.Chart, error) {
+	allCharts := KnownCharts.Charts
+	return allCharts, nil
 }
 
 // CreateEnvironmentAsync Function will deploy the environment to the target cluster, but will not wait to confirm that

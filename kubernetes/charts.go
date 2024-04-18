@@ -3,9 +3,6 @@ package kubernetes
 import (
 	"context"
 	"fmt"
-	"github.com/codeclysm/extract/v3"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-	"gopkg.in/yaml.v2"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,12 +10,16 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/codeclysm/extract/v3"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gopkg.in/yaml.v2"
 )
 
 var gitlabUrl = utils.GetEnv("GITLAB_URL", "https://gitlab.wikimedia.org")
 var projectPathRegex = regexp.MustCompile(gitlabUrl + `/(.+)`)
 
-//TODO: Charts should be stored in persistent storage: local volume or similar
+// TODO: Charts should be stored in persistent storage: local volume or similar
 var chartsLocation = utils.GetEnv("CHARTS_LOCATION", "/tmp/catalyst/charts")
 var chartsFileMode = os.FileMode(0755)
 
@@ -29,10 +30,10 @@ type KnownCharts struct {
 }
 
 type Chart struct {
-	Name        string
-	Description string
-	GitRepo     string `yaml:"gitRepo"`
-	Directory   string
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	GitRepo     string `yaml:"gitRepo" json:"gitRepo"`
+	Directory   string `json:"directory"`
 }
 
 func (cc *KnownCharts) Load() error {

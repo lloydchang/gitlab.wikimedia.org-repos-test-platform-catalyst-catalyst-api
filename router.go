@@ -2,11 +2,12 @@ package main
 
 import (
 	"errors"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
+
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -39,6 +40,7 @@ func setUpRouter() *gin.Engine {
 	authorized.GET("/health", func(c *gin.Context) { c.Status(200) })
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
+	authorized.GET("/charts", getCharts)
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
@@ -95,4 +97,9 @@ func createEnv(c *gin.Context) {
 func getEnvs(c *gin.Context) {
 	envs, _ := GetEnvironments()
 	c.JSON(http.StatusOK, envs)
+}
+
+func getCharts(c *gin.Context) {
+	charts, _ := GetCharts()
+	c.JSON(http.StatusOK, charts)
 }
