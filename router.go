@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 	"log"
 	"net/http"
@@ -58,9 +57,8 @@ func addErrorsToResponse(c *gin.Context) {
 			var valErrors validator.ValidationErrors
 			if errors.As(unwrappedErr, &valErrors) {
 				for _, valErr := range valErrors {
-					customErrKey := fmt.Sprintf("%s:%s", valErr.Field(), valErr.Tag())
-					if customErr, ok := customValidator.ValidationErrors[customErrKey]; ok {
-						errs = append(errs, customErr.Error())
+					if errFunc, ok := validation.CustomErrors[valErr.Tag()]; ok {
+						errs = append(errs, errFunc(valErr).Error())
 					} else {
 						errs = append(errs, valErr.Error())
 					}
