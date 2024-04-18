@@ -1,0 +1,46 @@
+# syntax=docker-registry.wikimedia.org/repos/releng/blubber/buildkit:v0.22.0
+#
+# A Blubber spec file for Docker containers where the Scap automated test suite
+# can be run.
+
+version: v4
+
+variants:
+    prep:
+      base: docker.io/golang:1.22.2
+      apt: { packages: [gcc, make] }
+      runs:
+        environment:
+          CGO_ENABLED: "0"
+      builders:
+        - custom:
+            requirements: [ go.mod, go.sum, Makefile ]
+            command: [go, mod, download]
+    test:
+      includes: [prep]
+      runs:
+        insecurely: true
+      copies: [ local ]
+      entrypoint: [make, test]
+    build:
+      includes: [prep]
+      builders:
+        - custom:
+            requirements: [.]
+            command: [make, build]
+    production:
+      base: docker-registry.wikimedia.org/wikimedia-buster:latest
+      apt:
+        packages:
+          - ca-certificates
+          # To help debug locally from the deployed container
+          - curl
+      copies:
+        - from: build
+          source: /tmp/catalyst/catalyst-api
+          destination: /tmp/catalyst/catalyst-api
+      runs:
+        environment:
+          GIN_MODE: "release"
+      entrypoint: [./catalyst-api]
+

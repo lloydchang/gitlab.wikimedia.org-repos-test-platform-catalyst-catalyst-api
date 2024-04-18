@@ -7,6 +7,7 @@ default:
     - kubernetes
 
 stages:
+  - setup
   - test
   - publish
   - deploy
@@ -20,6 +21,46 @@ unit:
   variables:
     BUILD_VARIANT: test
 
+test-api:
+  stage: test
+  image:
+    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
+    entrypoint: [""]
+  script:
+    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
+    - latest_api_image=$(cat latest_images/catalyst-api)
+    - |
+      helm repo add bitnami https://charts.bitnami.com/bitnami
+      helm upgrade --install --dependency-update --dry-run --namespace control-plane --create-namespace \
+        catalyst-api ./catalyst-api \
+        --set image.tag=$latest_api_image --set ingress.hostname=api.catalyst.wmcloud.org \
+        --set mariadb.auth.username=${DB_USER} \
+        --set mariadb.auth.password=${DB_PASS} \
+        --set app.db.host=${DB_HOST} \
+        --set mariadb.auth.database=${DB_DATABASE} \
+
+get-latest-images:
+  stage: setup
+  image:
+    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/curl-jq
+  script:
+    - |
+      function latest_tag {
+        IFS=" " read -r -a tags <<< "$(curl -s https://docker-registry.wikimedia.org/v2/$1/tags/list | jq -r '.tags | @tsv')"
+        json="["
+        for tag in $tags
+        do
+        date=$(curl -sL docker-registry.wikimedia.org/v2/$1/manifests/$tag | jq -r ".history[0].v1Compatibility" | jq ".created")
+        json+='{"tag":"'$tag'", "date":'$date"},"
+        done;
+        valid_json=${json::-1}']'
+        echo $valid_json | jq -r 'sort_by(.date, .tag) | reverse | .[1].tag'
+      }
+    - mkdir latest_images
+    - latest_tag repos/qte/catalyst/catalyst-api | tee latest_images/catalyst-api
+  artifacts:
+    paths:
+      - latest_images/
 
 publish:
   stage: publish
