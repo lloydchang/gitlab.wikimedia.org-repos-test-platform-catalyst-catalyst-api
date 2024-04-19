@@ -51,3 +51,5 @@ deploy:
         --set mariadb.auth.password=${DB_PASS}
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
+  environment:
+    name: production
