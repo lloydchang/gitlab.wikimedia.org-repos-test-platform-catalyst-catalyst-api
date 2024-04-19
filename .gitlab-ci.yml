@@ -48,7 +48,6 @@ deploy:
         catalyst-api ./helm/catalyst-api \
         --set image.tag=${CI_COMMIT_SHORT_SHA} --set ingress.hostname=api.catalyst.wmcloud.org \
         --set mariadb.auth.username=${DB_USER} \
-        --set mariadb.auth.password=${DB_PASS} \
-        --set app.db.host=${DB_HOST} 
+        --set mariadb.auth.password=${DB_PASS}
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
