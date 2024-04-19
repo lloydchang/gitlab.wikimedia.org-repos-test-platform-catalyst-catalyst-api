@@ -37,8 +37,8 @@ variants:
           - curl
       copies:
         - from: build
-          source: /tmp/catalyst/catalyst-api
-          destination: /tmp/catalyst/catalyst-api
+          source: /srv/app/catalyst-api
+          destination: /srv/app/catalyst-api
       runs:
         environment:
           GIN_MODE: "release"
