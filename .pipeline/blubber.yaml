@@ -39,6 +39,9 @@ variants:
         - from: build
           source: /srv/app/catalyst-api
           destination: /srv/app/catalyst-api
+        - from: local
+          source: charts.yaml
+          destination: /srv/app/charts.yaml
       runs:
         environment:
           GIN_MODE: "release"
