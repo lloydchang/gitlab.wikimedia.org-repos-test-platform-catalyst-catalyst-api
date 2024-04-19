@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalyst-api-deployment
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: catalyst-api
+  template:
+    metadata:
+      labels:
+        app: catalyst-api
+    spec:
+      containers:
+      - name: catalyst-api
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: "{{ .Values.image.pullPolicy }}"
+        ports:
+        - containerPort: 8080
+        env:
+        - name: DB_USER
+          value: "{{ .Values.mariadb.auth.username }}"
+        - name: DB_PASS
+          value: "{{ .Values.mariadb.auth.password }}"
+        - name: DB_HOST
+          value: "{{ .Release.Name }}-{{ .Values.app.db.host }}"
+        - name: DB_DATABASE
+          value: "{{ .Values.mariadb.auth.database }}"

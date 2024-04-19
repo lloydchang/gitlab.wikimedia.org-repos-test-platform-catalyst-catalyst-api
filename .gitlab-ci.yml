@@ -1,0 +1,53 @@
+include:
+  - project: 'repos/releng/kokkuri'
+    file: 'includes/images.yaml'
+
+default:
+  tags:
+    - kubernetes
+
+stages:
+  - test
+  - publish
+  - deploy
+
+variables:
+  GIT_SUBMODULE_STRATEGY: recursive
+
+unit:
+  stage: test
+  extends: .kokkuri:build-and-run-image
+  variables:
+    BUILD_VARIANT: test
+
+publish:
+  stage: publish
+  variables:
+    BUILD_VARIANT: production
+    PUBLISH_IMAGE_TAG: ${CI_COMMIT_SHORT_SHA}
+    PUBLISH_IMAGE_EXTRA_TAGS: latest
+
+  extends: .kokkuri:build-and-publish-image
+  tags:
+    - trusted
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
+
+deploy:
+  stage: deploy
+  image:
+    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
+    entrypoint: [""]
+  tags:
+    - trusted
+  script:
+    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
+    - |
+      helm upgrade --install --namespace control-plane --create-namespace \
+        catalyst-api ./helm/catalyst-api \
+        --set image.tag=${CI_COMMIT_SHORT_SHA} --set ingress.hostname=api.catalyst.wmcloud.org \
+        --set mariadb.auth.username=${DB_USER} \
+        --set mariadb.auth.password=${DB_PASS} \
+        --set app.db.host=${DB_HOST} 
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED

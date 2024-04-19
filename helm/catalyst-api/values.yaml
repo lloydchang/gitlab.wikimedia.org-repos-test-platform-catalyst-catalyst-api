@@ -1,0 +1,28 @@
+replicaCount: 1
+
+image:
+  repository: docker-registry.wikimedia.org/repos/qte/catalyst/catalyst-api
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  hostname: api.catalyst.wmcloud.org
+
+app:
+  db:
+    host: mariadb
+
+
+mariadb:
+  auth:
+    database: catalyst_api
+    username: catalyst_api
+    password: catalyst
+    rootPassword: secretpassword
+
+
