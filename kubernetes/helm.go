@@ -34,13 +34,24 @@ func NewHelmClient(knownCharts KnownCharts) *HelmClient {
 		helmClient.settings.RESTClientGetter(),
 		helmClient.settings.Namespace(),
 		os.Getenv("HELM_DRIVER"),
-		log.Printf,
+		// The helm client can become quite verbose, disable logging for now
+		func(format string, v ...interface{}) {},
 	)
 	utils.HandleError(err)
 
 	helmClient.knownCharts = knownCharts
 
 	return helmClient
+}
+
+func (hc *HelmClient) GetRelease(relName string, getResourceInfo bool) (*release.Release, error) {
+	statusClient := action.NewStatus(hc.actionConfig)
+	statusClient.ShowResources = getResourceInfo
+	rel, err := statusClient.Run(relName)
+	if err != nil {
+		return nil, err
+	}
+	return rel, nil
 }
 
 func (hc *HelmClient) DeployChart(env *model.Environment) error {
@@ -88,6 +99,7 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 	chartValues.DeepMerge(env.ValuesAsObject)
 
 	if hc.releaseExists(env.Name) {
+		//TODO: If the release is in an inconsistent state ("pending-install", etc), we need to recover
 		client := action.NewUpgrade(hc.actionConfig)
 		client.Namespace = hc.settings.Namespace()
 		rel, err := client.Run(env.Name, chrt, chrt.Values)
@@ -110,16 +122,7 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 }
 
 func (hc *HelmClient) releaseExists(relName string) bool {
-	_, err := hc.getRelease(relName)
+	_, err := hc.GetRelease(relName, false)
 	//TODO: Brittle, we should check the error
 	return err == nil
-}
-
-func (hc *HelmClient) getRelease(relName string) (*release.Release, error) {
-	getClient := action.NewGet(hc.actionConfig)
-	rel, err := getClient.Run(relName)
-	if err != nil {
-		return nil, err
-	}
-	return rel, nil
 }
