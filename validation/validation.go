@@ -28,14 +28,12 @@ type Context struct {
 	KnownCharts kubernetes.KnownCharts
 }
 
-func SetupCustomValidations(ctx Context) *CustomValidations {
+func SetupCustomValidations(ctx Context) {
 	cv := CustomValidations{ctx: ctx}
 	if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
 		utils.HandleError(v.RegisterValidation(KnownChart, cv.knownChart))
 		utils.HandleError(v.RegisterValidation(ValidValues, cv.validEnvValues))
 	}
-
-	return &cv
 }
 
 func (cv *CustomValidations) knownChart(fl validator.FieldLevel) bool {

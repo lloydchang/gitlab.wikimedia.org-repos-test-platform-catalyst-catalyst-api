@@ -15,8 +15,6 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
-var customValidator *validation.CustomValidations
-
 func RunRouter(address string) {
 	router := setUpRouter()
 	err := router.Run(address)
@@ -42,7 +40,7 @@ func setUpRouter() *gin.Engine {
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
 
-	customValidator = validation.SetupCustomValidations(validation.Context{
+	validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
 	})
 
@@ -95,24 +93,34 @@ func createEnv(c *gin.Context) {
 	env.ValuesAsObject = model.JSON(env.Values).AsObject()
 
 	if err := CreateEnvironmentAsync(&env); err != nil {
-		if _, ok := err.(ClientError); ok {
-			_ = c.AbortWithError(http.StatusBadRequest, err)
-		} else {
-			//TODO: We should look into adding a structured logging library/framework
-			log.Printf("%v", err)
-			c.AbortWithStatus(http.StatusInternalServerError)
-		}
+		handleCatalystError(c, err)
 	} else {
 		c.JSON(http.StatusAccepted, env)
 	}
 }
 
 func getEnvs(c *gin.Context) {
-	envs, _ := GetEnvironments()
+	envs, err := GetEnvironments()
+	if err != nil {
+		handleCatalystError(c, err)
+	}
 	c.JSON(http.StatusOK, envs)
 }
 
 func getCharts(c *gin.Context) {
-	charts, _ := GetCharts()
-	c.JSON(http.StatusOK, charts)
+	c.JSON(http.StatusOK, GetCharts())
+}
+
+func handleCatalystError(c *gin.Context, err error) {
+	if err == nil {
+		return
+	}
+
+	if _, ok := err.(ClientError); ok {
+		_ = c.AbortWithError(http.StatusBadRequest, err)
+	} else {
+		//TODO: We should look into adding a structured logging library/framework
+		log.Printf("%v", err)
+		c.AbortWithStatus(http.StatusInternalServerError)
+	}
 }

@@ -27,9 +27,8 @@ func GetEnvironments() (*[]model.Environment, error) {
 	return allEnvs, nil
 }
 
-func GetCharts() ([]kubernetes.Chart, error) {
-	allCharts := KnownCharts.Charts
-	return allCharts, nil
+func GetCharts() []kubernetes.Chart {
+	return KnownCharts.Charts
 }
 
 // CreateEnvironmentAsync Function will deploy the environment to the target cluster, but will not wait to confirm that
