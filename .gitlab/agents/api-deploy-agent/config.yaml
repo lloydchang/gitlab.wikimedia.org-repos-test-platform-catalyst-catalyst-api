@@ -1,0 +1,4 @@
+ci_access:
+  projects:
+    - id: repos/qte/catalyst/catalyst-api
+    - id: repos/qte/catalyst/patchdemo
