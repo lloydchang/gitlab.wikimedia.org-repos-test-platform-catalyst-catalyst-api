@@ -49,6 +49,12 @@ func setUpRouter() *gin.Engine {
 	return router
 }
 
+type errorResponse struct {
+	StatusCode int      `json:"statusCode"`
+	StatusText string   `json:"statusText"`
+	Details    []string `json:"details"`
+}
+
 func addErrorsToResponse(c *gin.Context) {
 	c.Next()
 
@@ -69,7 +75,14 @@ func addErrorsToResponse(c *gin.Context) {
 				errs = append(errs, unwrappedErr.Error())
 			}
 		}
-		c.JSON(c.Writer.Status(), gin.H{"errors": errs})
+
+		errorResponse := errorResponse{
+			StatusCode: c.Writer.Status(),
+			StatusText: http.StatusText(c.Writer.Status()),
+			Details:    errs,
+		}
+
+		c.JSON(c.Writer.Status(), errorResponse)
 	}
 }
 
