@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
@@ -23,6 +24,14 @@ func GetEnvironments() (*[]model.Environment, error) {
 		return nil, err
 	}
 	return allEnvs, nil
+}
+
+func GetEnvironment(id int64) (*model.Environment, error) {
+	env, err := Repository.GetEnv(id)
+	if err != nil {
+		return nil, err
+	}
+	return env, nil
 }
 
 func GetCharts() []kubernetes.Chart {

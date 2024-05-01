@@ -36,6 +36,7 @@ func setUpRouter() *gin.Engine {
 		authorized.Use(TokenAuth)
 	}
 	authorized.GET("/healthz", func(c *gin.Context) { c.Status(200) })
+	authorized.GET("/environment/:id", getEnv)
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
@@ -97,6 +98,18 @@ func createEnv(c *gin.Context) {
 	} else {
 		c.JSON(http.StatusAccepted, env)
 	}
+}
+
+func getEnv(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		handleCatalystError(c, err)
+	}
+	env, err := GetEnvironment(id)
+	if err != nil {
+		handleCatalystError(c, err)
+	}
+	c.JSON(http.StatusOK, env)
 }
 
 func getEnvs(c *gin.Context) {

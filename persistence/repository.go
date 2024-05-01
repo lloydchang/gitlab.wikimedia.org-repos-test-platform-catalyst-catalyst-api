@@ -28,6 +28,15 @@ func (rep *Repository) SaveEnv(env *model.Environment) error {
 	return nil
 }
 
+func (rep *Repository) GetEnv(id int64) (*model.Environment, error) {
+	var env model.Environment
+	res := rep.First(&env, id)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	return &env, nil
+}
+
 func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
 	var env []model.Environment
 	res := rep.Find(&env)
