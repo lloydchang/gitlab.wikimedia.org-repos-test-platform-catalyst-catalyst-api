@@ -23,3 +23,7 @@ type Environment struct {
 	Values         json.RawMessage `json:"values" binding:"required,validvalues"`
 	ValuesAsObject Object          `json:"-" gorm:"-"`
 }
+
+func (env Environment) IsDeleted() bool {
+	return env.Status == EnvDeleted
+}
