@@ -30,12 +30,12 @@ func setUpRouter() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 	router.Use(addErrorsToResponse)
+	router.GET("/healthz", func(c *gin.Context) { c.Status(200) })
 
 	authorized := router.Group("/api")
 	if !skipAuth {
 		authorized.Use(TokenAuth)
 	}
-	authorized.GET("/healthz", func(c *gin.Context) { c.Status(200) })
 	authorized.GET("/environment/:id", getEnv)
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
