@@ -127,7 +127,6 @@ func (hc *HelmClient) DeleteRelease(relName string, getResourceInfo bool) (*rele
 	if err != nil {
 		return nil, err
 	}
-	//checks if the release even exists. if it does, continue
 	uninstallClient := action.NewUninstall(hc.actionConfig)
 	uninstallClient.KeepHistory = true
 	uninstallRel, err := uninstallClient.Run(relName)
