@@ -48,6 +48,6 @@ func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
 }
 
 func (rep *Repository) DeleteEnv(env *model.Environment, id int64) error {
-	// update status here
+	env.Status = model.EnvDeleted
 	return rep.SaveEnv(env)
 }

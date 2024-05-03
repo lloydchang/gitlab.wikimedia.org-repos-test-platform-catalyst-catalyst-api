@@ -1,17 +1,18 @@
 package kubernetes
 
 import (
+	"log"
+	"os"
+	"os/user"
+	"path/filepath"
+	"strconv"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/cli"
 	"helm.sh/helm/v3/pkg/release"
-	"log"
-	"os"
-	"os/user"
-	"path/filepath"
-	"strconv"
 )
 
 type HelmClient struct {
@@ -119,6 +120,21 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 	}
 
 	return nil
+}
+
+func (hc *HelmClient) DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error) {
+	_, err := hc.GetRelease(relName, true)
+	if err != nil {
+		return nil, err
+	}
+	//checks if the release even exists. if it does, continue
+	uninstallClient := action.NewUninstall(hc.actionConfig)
+	uninstallClient.KeepHistory = true
+	uninstallRel, err := uninstallClient.Run(relName)
+	if err != nil {
+		return nil, err
+	}
+	return uninstallRel, nil
 }
 
 func (hc *HelmClient) releaseExists(relName string) bool {

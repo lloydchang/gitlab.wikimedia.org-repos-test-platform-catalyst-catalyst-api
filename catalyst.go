@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
@@ -82,8 +83,6 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 
 func DeleteEnvironment(id int64) error {
 	env, err := Repository.GetEnv(id)
-	// check if deleted or doesn't exists at all, return error if either
-	env.Status = model.EnvDeleted
 	if err != nil {
 		return err
 	}
@@ -91,5 +90,9 @@ func DeleteEnvironment(id int64) error {
 	if err != nil {
 		return err
 	}
-	return nil
+	_, err = HelmClient.DeleteRelease(env.Name, true)
+	if err != nil {
+		log.Printf("Failed to delete %s: %v", env.Name, err)
+	}
+	return EnvService.MarkAsDeleted(env)
 }
