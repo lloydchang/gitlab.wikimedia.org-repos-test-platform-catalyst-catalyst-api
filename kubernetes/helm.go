@@ -92,11 +92,13 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 	}
 
 	// Apply overrides from environment to the chart values
-	chartValues := model.Object{
-		ObjImpl: chrt.Values,
-		Err:     nil,
+	if len(env.ValuesAsObject.ObjImpl) > 0 {
+		chartValues := model.Object{
+			ObjImpl: chrt.Values,
+			Err:     nil,
+		}
+		chartValues.DeepMerge(env.ValuesAsObject)
 	}
-	chartValues.DeepMerge(env.ValuesAsObject)
 
 	if hc.releaseExists(env.Name) {
 		//TODO: If the release is in an inconsistent state ("pending-install", etc), we need to recover
