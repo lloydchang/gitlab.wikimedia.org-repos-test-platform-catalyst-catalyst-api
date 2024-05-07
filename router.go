@@ -40,6 +40,7 @@ func setUpRouter() *gin.Engine {
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
+	authorized.DELETE("/environments/:id", delEnv)
 
 	validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
@@ -53,6 +54,12 @@ type errorResponse struct {
 	StatusText string   `json:"statusText"`
 	Details    []string `json:"details"`
 }
+
+type InvalidIDError struct {
+	error
+}
+
+func (de InvalidIDError) isClientError() {}
 
 func addErrorsToResponse(c *gin.Context) {
 	c.Next()
@@ -100,8 +107,16 @@ func createEnv(c *gin.Context) {
 	}
 }
 
-func getEnv(c *gin.Context) {
+func parseIDParam(c *gin.Context) (int64, error) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		return id, InvalidIDError{err}
+	}
+	return id, nil
+}
+
+func getEnv(c *gin.Context) {
+	id, err := parseIDParam(c)
 	if err != nil {
 		handleCatalystError(c, err)
 		return
@@ -112,6 +127,20 @@ func getEnv(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, env)
+}
+
+func delEnv(c *gin.Context) {
+	id, err := parseIDParam(c)
+	if err != nil {
+		handleCatalystError(c, err)
+		return
+	}
+	err = DeleteEnvironment(id)
+	if err != nil {
+		handleCatalystError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, "Environment successfully deleted")
 }
 
 func getEnvs(c *gin.Context) {
