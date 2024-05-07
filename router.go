@@ -36,7 +36,7 @@ func setUpRouter() *gin.Engine {
 	if !skipAuth {
 		authorized.Use(TokenAuth)
 	}
-	authorized.GET("/environment/:id", getEnv)
+	authorized.GET("/environments/:id", getEnv)
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
@@ -104,10 +104,12 @@ func getEnv(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		handleCatalystError(c, err)
+		return
 	}
 	env, err := GetEnvironment(id)
 	if err != nil {
 		handleCatalystError(c, err)
+		return
 	}
 	c.JSON(http.StatusOK, env)
 }
@@ -128,8 +130,11 @@ func handleCatalystError(c *gin.Context, err error) {
 	if err == nil {
 		return
 	}
-
-	if _, ok := err.(ClientError); ok {
+	if _, ok := err.(DeletedEnv); ok {
+		_ = c.AbortWithError(http.StatusGone, err)
+	} else if _, ok := err.(EnvNotFound); ok {
+		_ = c.AbortWithError(http.StatusNotFound, err)
+	} else if _, ok := err.(ClientError); ok {
 		_ = c.AbortWithError(http.StatusBadRequest, err)
 	} else {
 		//TODO: We should look into adding a structured logging library/framework

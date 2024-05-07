@@ -16,6 +16,14 @@ type DuplicateEnv struct {
 	error
 }
 
+type DeletedEnv struct {
+	error
+}
+
+type EnvNotFound struct {
+	error
+}
+
 func (de DuplicateEnv) isClientError() {}
 
 func GetEnvironments() (*[]model.Environment, error) {
@@ -30,6 +38,12 @@ func GetEnvironment(id int64) (*model.Environment, error) {
 	env, err := Repository.GetEnv(id)
 	if err != nil {
 		return nil, err
+	}
+	if env.ID == 0 {
+		return nil, EnvNotFound{fmt.Errorf("environment %d does not exist", id)}
+	}
+	if env.IsDeleted() {
+		return nil, DeletedEnv{fmt.Errorf("environment %s has been deleted", env.Name)}
 	}
 	return env, nil
 }
