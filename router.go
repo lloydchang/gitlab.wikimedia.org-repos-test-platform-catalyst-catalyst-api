@@ -36,7 +36,7 @@ func setUpRouter() *gin.Engine {
 	if !skipAuth {
 		authorized.Use(TokenAuth)
 	}
-	authorized.GET("/environment/:id", getEnv)
+	authorized.GET("/environments/:id", getEnv)
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)

@@ -39,15 +39,6 @@ func (es *EnvironmentService) MarkAsFailed(env *model.Environment, originalError
 	}
 }
 
-func (es *EnvironmentService) MarkAsDeleted(env *model.Environment) error {
-	env.Status = model.EnvDeleted
-	err := es.repo.SaveEnv(env)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 // UpdateDeploymentStatusFor verifies that a K8s deployment succeeded. Performs active waiting so
 // it should normally be called in its own goroutine
 func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) {
