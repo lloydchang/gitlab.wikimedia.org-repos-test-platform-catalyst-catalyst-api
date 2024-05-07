@@ -30,7 +30,7 @@ func (rep *Repository) SaveEnv(env *model.Environment) error {
 
 func (rep *Repository) GetEnv(id int64) (*model.Environment, error) {
 	var env model.Environment
-	res := rep.Limit(1).Find(&env, id)
+	res := rep.First(&env, id)
 	if res.Error != nil {
 		return nil, res.Error
 	}
@@ -44,9 +44,4 @@ func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
 		return nil, res.Error
 	}
 	return &env, nil
-}
-
-func (rep *Repository) DeleteEnv(env *model.Environment, id int64) error {
-	env.Status = model.EnvDeleted
-	return rep.SaveEnv(env)
 }

@@ -55,6 +55,12 @@ type errorResponse struct {
 	Details    []string `json:"details"`
 }
 
+type InvalidIDError struct {
+	error
+}
+
+func (de InvalidIDError) isClientError() {}
+
 func addErrorsToResponse(c *gin.Context) {
 	c.Next()
 
@@ -101,8 +107,16 @@ func createEnv(c *gin.Context) {
 	}
 }
 
-func getEnv(c *gin.Context) {
+func parseIDParam(c *gin.Context) (int64, error) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		return id, InvalidIDError{err}
+	}
+	return id, nil
+}
+
+func getEnv(c *gin.Context) {
+	id, err := parseIDParam(c)
 	if err != nil {
 		handleCatalystError(c, err)
 		return
@@ -116,12 +130,7 @@ func getEnv(c *gin.Context) {
 }
 
 func delEnv(c *gin.Context) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		handleCatalystError(c, err)
-		return
-	}
-	_, err = GetEnvironment(id)
+	id, err := parseIDParam(c)
 	if err != nil {
 		handleCatalystError(c, err)
 		return

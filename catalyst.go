@@ -1,12 +1,14 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
+	"gorm.io/gorm"
 )
 
 type ClientError interface {
@@ -42,10 +44,10 @@ func GetEnvironments() (*[]model.Environment, error) {
 func GetEnvironment(id int64) (*model.Environment, error) {
 	env, err := Repository.GetEnv(id)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, EnvNotFound{fmt.Errorf("environment %d does not exist", id)}
+		}
 		return nil, err
-	}
-	if env.ID == 0 {
-		return nil, EnvNotFound{fmt.Errorf("environment %d does not exist", id)}
 	}
 	if env.IsDeleted() {
 		return nil, DeletedEnv{fmt.Errorf("environment %s has been deleted", env.Name)}
@@ -82,12 +84,7 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 }
 
 func DeleteEnvironment(id int64) error {
-	env, err := Repository.GetEnv(id)
-	if err != nil {
-		return err
-	}
-	env.Status = model.EnvDeleted
-	err = Repository.DeleteEnv(env, id)
+	env, err := GetEnvironment(id)
 	if err != nil {
 		return err
 	}
