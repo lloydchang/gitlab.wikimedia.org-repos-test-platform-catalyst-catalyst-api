@@ -86,6 +86,7 @@ func DeleteEnvironment(id int64) error {
 	if err != nil {
 		return err
 	}
+	env.Status = model.EnvDeleted
 	err = Repository.DeleteEnv(env, id)
 	if err != nil {
 		return err

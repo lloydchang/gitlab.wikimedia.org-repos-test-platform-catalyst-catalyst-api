@@ -40,7 +40,7 @@ func setUpRouter() *gin.Engine {
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
-	authorized.DELETE("/environment/:id", delEnv)
+	authorized.DELETE("/environments/:id", delEnv)
 
 	validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
