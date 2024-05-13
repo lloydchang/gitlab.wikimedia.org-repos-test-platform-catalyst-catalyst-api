@@ -13,6 +13,7 @@ paths:
       summary: List available charts
       tags: [charts]
       operationId: listCharts
+      security: []
       responses:
         '200':
           description: A list of available Helm charts.
@@ -28,6 +29,7 @@ paths:
       summary: Get chart details
       tags: [charts]
       operationId: getChartDetails
+      security: []
       parameters:
         - name: chartName
           in: path
@@ -201,13 +203,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /apiTokens:
+    get:
+      summary: Get list of entries representing all tokens (actual token not displayed). This can only be used by admins
+      tags: [auth]
+      operationId: getApiTokens
+      responses:
+        '200':
+          description: a list of information for all api tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApiToken'
+        '403':
+          description: user does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      summary: Create a new API token. This can only be used by admins
+      tags: [auth]
+      operationId: createApiToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewApiToken'
+      responses:
+        '200':
+          description: Token created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedApiToken'
+        '400':
+          description: Invalid token options provided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apiTokens/{id}:
+    get:
+      summary: Get token information. Must be performed by an admin
+      tags: [auth]
+      operationId: getApiTokenDetails
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: information about a specific API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiToken'
+        '404':
+          description: Token not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        
+          
 
 components:
   securitySchemes:
     ApiKeyAuth:
       type: apiKey
       in: header
-      name: Authentication
+      name: Authorization
       description: "Expected format for the API key is 'ApiKey your-api-key'"
   schemas:
     Chart:
@@ -265,7 +348,7 @@ components:
     Environment:
       type: object
       allOf:
-        - $ref: '#/components/schemas/NewEnvironmentRequest'      
+        - $ref: '#/components/schemas/NewEnvironmentRequest'
       properties:
         id:
           type: integer
@@ -359,6 +442,36 @@ components:
           description: the complete message of the event
           example: "waiting for first consumer to be created before binding"
       description: "A collection of events from the namespace of the environemtn"
+    NewApiToken:
+      type: object
+      properties:
+        description:
+          type: string
+          description: A human comprehensible description of who or what the token is for
+          example: "patchdemo"
+    CreatedApiToken:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/ApiToken'
+      properties:
+        token:
+          type: string
+          description: The generated API token. This will only be returned once (on the completion of POST /api/apiTokens). It will not be returned by GET /api/apiTokens or GET /api/apiTokens/:id
+          example: "ffe167c5-104e-468c-8808-048165620a63"
+    ApiToken:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: the auto-assigned ID the corresponds to this API token
+        description:
+          type: string
+          description: A human comprehensible description of who or what the token is for
+          example: "patchdemo"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-03-12T19:11:43Z"
     Error:
       type: object
       description: an error response from the API
