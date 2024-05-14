@@ -101,18 +101,18 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 		chartValues.DeepMerge(env.ValuesAsObject)
 	}
 
-	if hc.releaseExists(env.Name) {
+	if hc.releaseExists(env.ReleaseName) {
 		//TODO: If the release is in an inconsistent state ("pending-install", etc), we need to recover
 		client := action.NewUpgrade(hc.actionConfig)
 		client.Namespace = hc.settings.Namespace()
-		rel, err := client.Run(env.Name, chrt, chrt.Values)
+		rel, err := client.Run(env.ReleaseName, chrt, chrt.Values)
 		if err != nil {
 			return err
 		}
 		log.Printf(`Updated release "%s" for chart "%s"`, rel.Name, env.ChartName)
 	} else {
 		client := action.NewInstall(hc.actionConfig)
-		client.ReleaseName = env.Name
+		client.ReleaseName = env.ReleaseName
 		client.Namespace = hc.settings.Namespace()
 		rel, err := client.Run(chrt, chrt.Values)
 		if err != nil {

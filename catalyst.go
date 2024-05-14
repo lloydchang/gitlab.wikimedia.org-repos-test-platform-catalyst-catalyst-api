@@ -3,12 +3,11 @@ package main
 import (
 	"errors"
 	"fmt"
-	"log"
-
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gorm.io/gorm"
+	"log"
 )
 
 type ClientError interface {
@@ -73,6 +72,7 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 		}
 	}
 
+	env.ReleaseName = fmt.Sprintf("%s-%d", env.Name, env.ID)
 	err = HelmClient.DeployChart(env)
 	if err != nil {
 		return EnvService.MarkAsFailed(env, err)
@@ -88,12 +88,13 @@ func DeleteEnvironment(id int64) error {
 	if err != nil {
 		return err
 	}
-	env.Status = model.EnvDeleted
-	err = Repository.SaveEnv(env)
+
+	err = Repository.DeleteEnv(env)
 	if err != nil {
 		return err
 	}
-	_, err = HelmClient.DeleteRelease(env.Name, true)
+
+	_, err = HelmClient.DeleteRelease(env.ReleaseName, true)
 	if err != nil {
 		log.Printf("Failed to delete %s: %v", env.Name, err)
 	}

@@ -45,7 +45,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 	timeout, cancel := context.WithTimeout(context.Background(), timeoutDuration)
 	defer cancel()
 	for {
-		rel, err := es.hc.GetRelease(env.Name, true)
+		rel, err := es.hc.GetRelease(env.ReleaseName, true)
 		if err != nil {
 			err = es.MarkAsFailed(env, err)
 			log.Printf("%v", err)

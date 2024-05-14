@@ -30,7 +30,8 @@ func (rep *Repository) SaveEnv(env *model.Environment) error {
 
 func (rep *Repository) GetEnv(id int64) (*model.Environment, error) {
 	var env model.Environment
-	res := rep.First(&env, id)
+	// unscoped queries include soft-deleted entries
+	res := rep.Unscoped().First(&env, id)
 	if res.Error != nil {
 		return nil, res.Error
 	}
@@ -44,4 +45,18 @@ func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
 		return nil, res.Error
 	}
 	return &env, nil
+}
+
+// DeleteEnv soft-delete when model has gorm.DeleteAt field
+func (rep *Repository) DeleteEnv(env *model.Environment) error {
+	env.Status = model.EnvDeleted
+	err := rep.SaveEnv(env)
+	if err != nil {
+		return err
+	}
+	res := rep.Delete(env)
+	if res.Error != nil {
+		return res.Error
+	}
+	return nil
 }
