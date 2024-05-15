@@ -63,7 +63,6 @@ func GetCharts() []kubernetes.Chart {
 func CreateEnvironmentAsync(env *model.Environment) error {
 	env.Status = model.EnvStarting
 	err := Repository.SaveEnv(env)
-
 	if err != nil {
 		if persistence.IsDuplicateEntry(err) {
 			return DuplicateEnv{fmt.Errorf("environment %s already exists", env.Name)}
@@ -72,7 +71,14 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 		}
 	}
 
+	// At this point we have inserted the new env in the DB and `env.ID` has been populated. Which
+	// means `env.ReleaseName` can now be set
 	env.ReleaseName = fmt.Sprintf("%s-%d", env.Name, env.ID)
+	err = Repository.SaveEnv(env)
+	if err != nil {
+		return err
+	}
+
 	err = HelmClient.DeployChart(env)
 	if err != nil {
 		return EnvService.MarkAsFailed(env, err)
