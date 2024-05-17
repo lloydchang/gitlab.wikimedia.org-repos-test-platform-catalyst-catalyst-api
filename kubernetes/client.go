@@ -4,11 +4,9 @@ import (
 	"bufio"
 	"context"
 	"io"
-	"os/user"
 	"strings"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clientset "k8s.io/client-go/kubernetes"
@@ -35,11 +33,10 @@ type LogEntry struct {
 	Log       string `json:"log"`
 }
 
-func NewKubernetesClient() (client *KubernetesClient) {
+func NewKubernetesClient(kubeconfig string) (client *KubernetesClient) {
 	client = &KubernetesClient{}
-	usr, _ := user.Current()
-	kubeconfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
-
+	// usr, _ := user.Current()
+	// kubeconfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
 	config, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
 	if err != nil {
 		panic(err.Error())

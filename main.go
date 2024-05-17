@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os/user"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
@@ -13,13 +15,16 @@ var (
 	KubernetesClient *kubernetes.KubernetesClient
 	KnownCharts      kubernetes.KnownCharts
 	EnvService       *service.EnvironmentService
+	KubeConfig       string
 )
 
 func main() {
 	setUpPersistence()
 	loadKnownCharts()
-	HelmClient = kubernetes.NewHelmClient(KnownCharts)
-	KubernetesClient = kubernetes.NewKubernetesClient()
+	usr, _ := user.Current()
+	KubeConfig = utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
+	HelmClient = kubernetes.NewHelmClient(KnownCharts, KubeConfig)
+	KubernetesClient = kubernetes.NewKubernetesClient(KubeConfig)
 	EnvService = service.NewEnvironmentService(Repository, HelmClient)
 	RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
 }

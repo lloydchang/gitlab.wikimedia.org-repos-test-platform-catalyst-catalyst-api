@@ -3,7 +3,6 @@ package kubernetes
 import (
 	"log"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 
@@ -21,12 +20,12 @@ type HelmClient struct {
 	knownCharts  KnownCharts
 }
 
-func NewHelmClient(knownCharts KnownCharts) *HelmClient {
+func NewHelmClient(knownCharts KnownCharts, kubeconfig string) *HelmClient {
 	helmClient := new(HelmClient)
 
 	helmClient.settings = cli.New()
-	usr, _ := user.Current()
-	helmClient.settings.KubeConfig = utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
+	// usr, _ := user.Current()
+	helmClient.settings.KubeConfig = kubeconfig
 	//TODO: `default` is temporary
 	helmClient.settings.SetNamespace("default")
 
