@@ -15,6 +15,18 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
+type errorResponse struct {
+	StatusCode int      `json:"statusCode"`
+	StatusText string   `json:"statusText"`
+	Details    []string `json:"details"`
+}
+
+type InvalidIDError struct {
+	error
+}
+
+func (de InvalidIDError) isClientError() {}
+
 func RunRouter(address string) {
 	router := setUpRouter()
 	err := router.Run(address)
@@ -36,10 +48,14 @@ func setUpRouter() *gin.Engine {
 	if !skipAuth {
 		authorized.Use(TokenAuth)
 	}
-	authorized.GET("/environments/:id", getEnv)
+
+	// Endpoints below in same order as openapi.yaml
+
+	authorized.GET("/charts", getCharts)
+
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
-	authorized.GET("/charts", getCharts)
+	authorized.GET("/environments/:id", getEnv)
 	authorized.DELETE("/environments/:id", delEnv)
 
 	validation.SetupCustomValidations(validation.Context{
@@ -48,18 +64,6 @@ func setUpRouter() *gin.Engine {
 
 	return router
 }
-
-type errorResponse struct {
-	StatusCode int      `json:"statusCode"`
-	StatusText string   `json:"statusText"`
-	Details    []string `json:"details"`
-}
-
-type InvalidIDError struct {
-	error
-}
-
-func (de InvalidIDError) isClientError() {}
 
 func addErrorsToResponse(c *gin.Context) {
 	c.Next()
@@ -101,10 +105,51 @@ func createEnv(c *gin.Context) {
 	env.ValuesAsObject = model.JSON(env.Values).AsObject()
 
 	if err := CreateEnvironmentAsync(&env); err != nil {
-		handleCatalystError(c, err)
+		handleError(c, err)
 	} else {
 		c.JSON(http.StatusAccepted, env)
 	}
+}
+
+func getEnv(c *gin.Context) {
+	id, err := parseIDParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	env, err := GetEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, env)
+}
+
+func delEnv(c *gin.Context) {
+	id, err := parseIDParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	err = DeleteEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, "Environment successfully deleted")
+}
+
+func getEnvs(c *gin.Context) {
+	envs, err := GetEnvironments()
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, envs)
+}
+
+func getCharts(c *gin.Context) {
+	c.JSON(http.StatusOK, GetCharts())
 }
 
 func parseIDParam(c *gin.Context) (int64, error) {
@@ -115,47 +160,7 @@ func parseIDParam(c *gin.Context) (int64, error) {
 	return id, nil
 }
 
-func getEnv(c *gin.Context) {
-	id, err := parseIDParam(c)
-	if err != nil {
-		handleCatalystError(c, err)
-		return
-	}
-	env, err := GetEnvironment(id)
-	if err != nil {
-		handleCatalystError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, env)
-}
-
-func delEnv(c *gin.Context) {
-	id, err := parseIDParam(c)
-	if err != nil {
-		handleCatalystError(c, err)
-		return
-	}
-	err = DeleteEnvironment(id)
-	if err != nil {
-		handleCatalystError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, "Environment successfully deleted")
-}
-
-func getEnvs(c *gin.Context) {
-	envs, err := GetEnvironments()
-	if err != nil {
-		handleCatalystError(c, err)
-	}
-	c.JSON(http.StatusOK, envs)
-}
-
-func getCharts(c *gin.Context) {
-	c.JSON(http.StatusOK, GetCharts())
-}
-
-func handleCatalystError(c *gin.Context, err error) {
+func handleError(c *gin.Context, err error) {
 	if err == nil {
 		return
 	}
