@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
@@ -12,8 +11,6 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gorm.io/gorm"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	clientset "k8s.io/client-go/kubernetes"
 )
 
 type ClientError interface {
@@ -113,17 +110,13 @@ func DeleteEnvironment(id int64) error {
 	return nil
 }
 
-func GetLogs(clientset *clientset.Clientset, namespace string, id int64) ([]kubernetes.PodLogs, error) {
+func GetLogs(id int64) ([]kubernetes.PodLogs, error) {
 	env, err := GetEnvironment(id)
-	if err != nil {
-		log.Printf("Failed to get environment %s : %v", env.Name, err)
-	}
-	pods, err := clientset.CoreV1().Pods(namespace).List(context.TODO(), metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
 	var logs []kubernetes.PodLogs
-	logs, err = kubernetes.ParseContainerContents(clientset, env, namespace, pods, logs)
+	logs, err = kubernetes.GetContainerLogs(env, logs)
 	if err != nil {
 		return nil, err
 	}
