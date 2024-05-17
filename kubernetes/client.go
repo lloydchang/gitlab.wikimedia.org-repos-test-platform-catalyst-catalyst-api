@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"io"
-	"os"
 	"os/user"
 	"strings"
 
@@ -36,41 +35,40 @@ type LogEntry struct {
 	Log       string `json:"log"`
 }
 
-func NewClient() (client *clientset.Clientset, namespace string) {
-	kubeconfig := os.Getenv("KUBECONFIG")
-	if kubeconfig == "" {
-		usr, _ := user.Current()
-		kubeconfig = utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
-	}
+func NewKubernetesClient() (client *KubernetesClient) {
+	client = &KubernetesClient{}
+	usr, _ := user.Current()
+	kubeconfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
+
 	config, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
 	if err != nil {
 		panic(err.Error())
 	}
-
-	client, err = clientset.NewForConfig(config)
+	client.clientset, err = clientset.NewForConfig(config)
 	if err != nil {
 		panic(err.Error())
 	}
-	namespace = "default"
-	return client, namespace
+	client.namespace = "default"
+	return client
 }
 
-func GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error) {
-	kubernetesClient := new(KubernetesClient)
-	kubernetesClient.clientset, kubernetesClient.namespace = NewClient()
-	pods, err := getPods(kubernetesClient.clientset, kubernetesClient.namespace)
+func (kc *KubernetesClient) GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error) {
+	pods, err := getPods(kc.clientset, kc.namespace)
 	if err != nil {
 		return nil, err
 	}
 	for _, pod := range pods.Items {
 		if strings.Contains(pod.Name, env.Name) {
 			for _, container := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
-				podLogs, err := kubernetesClient.clientset.CoreV1().Pods(kubernetesClient.namespace).GetLogs(pod.Name, &v1.PodLogOptions{Container: container.Name, Timestamps: true}).Stream(context.Background())
+				podLogs, err := kc.clientset.CoreV1().Pods(kc.namespace).GetLogs(pod.Name, &v1.PodLogOptions{Container: container.Name, Timestamps: true}).Stream(context.Background())
 				if err != nil {
 					return nil, err
 				}
 				defer podLogs.Close()
 				logs, err = formatPodlogs(podLogs, logs, pod, container)
+				if err != nil {
+					return nil, err
+				}
 			}
 		}
 	}

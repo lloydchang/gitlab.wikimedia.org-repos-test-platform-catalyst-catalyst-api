@@ -41,7 +41,7 @@ func setUpRouter() *gin.Engine {
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
 	authorized.DELETE("/environments/:id", delEnv)
-	authorized.GET("/environments/:id/logs", getLogs)
+	authorized.GET("/environments/:id/logs", getEnvLogs)
 
 	validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
@@ -152,13 +152,13 @@ func getEnvs(c *gin.Context) {
 	c.JSON(http.StatusOK, envs)
 }
 
-func getLogs(c *gin.Context) {
+func getEnvLogs(c *gin.Context) {
 	id, err := parseIDParam(c)
 	if err != nil {
 		handleCatalystError(c, err)
 		return
 	}
-	logs, err := GetLogs(id)
+	logs, err := GetEnvironmentLogs(id)
 	if err != nil {
 		handleCatalystError(c, err)
 		return

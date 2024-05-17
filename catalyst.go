@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	// client "kubernetes/client"
 	"log"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
@@ -110,13 +109,13 @@ func DeleteEnvironment(id int64) error {
 	return nil
 }
 
-func GetLogs(id int64) ([]kubernetes.PodLogs, error) {
+func GetEnvironmentLogs(id int64) ([]kubernetes.PodLogs, error) {
 	env, err := GetEnvironment(id)
 	if err != nil {
 		return nil, err
 	}
 	var logs []kubernetes.PodLogs
-	logs, err = kubernetes.GetContainerLogs(env, logs)
+	logs, err = KubernetesClient.GetContainerLogs(env, logs)
 	if err != nil {
 		return nil, err
 	}
