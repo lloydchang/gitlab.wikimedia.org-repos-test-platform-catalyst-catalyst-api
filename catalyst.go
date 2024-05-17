@@ -57,6 +57,11 @@ func GetCharts() []kubernetes.Chart {
 	return KnownCharts.Charts
 }
 
+func GetChart(chartName string) (*kubernetes.ChartDetails, error) {
+	chart := KnownCharts.ByName[chartName]
+	return chart.GetDetails()
+}
+
 // CreateEnvironmentAsync Function will deploy the environment to the target cluster, but will not wait to confirm that
 // creation was successful
 func CreateEnvironmentAsync(env *model.Environment) error {

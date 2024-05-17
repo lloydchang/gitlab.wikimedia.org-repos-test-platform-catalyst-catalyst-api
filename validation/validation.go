@@ -28,18 +28,23 @@ type Context struct {
 	KnownCharts kubernetes.KnownCharts
 }
 
-func SetupCustomValidations(ctx Context) {
+func SetupCustomValidations(ctx Context) *CustomValidations {
 	cv := CustomValidations{ctx: ctx}
 	if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
 		utils.HandleError(v.RegisterValidation(KnownChart, cv.knownChart))
 		utils.HandleError(v.RegisterValidation(ValidValues, cv.validEnvValues))
 	}
+	return &cv
+}
+
+func (cv *CustomValidations) ChartIsKnown(chartName string) bool {
+	_, ok := cv.ctx.KnownCharts.ByName[chartName]
+	return ok
 }
 
 func (cv *CustomValidations) knownChart(fl validator.FieldLevel) bool {
 	chartName := fl.Field().String()
-	_, ok := cv.ctx.KnownCharts.ByName[chartName]
-	return ok
+	return cv.ChartIsKnown(chartName)
 }
 
 func getUnknownChartError(valErr validator.FieldError) error {

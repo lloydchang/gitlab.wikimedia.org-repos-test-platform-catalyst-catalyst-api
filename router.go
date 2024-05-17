@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
+
+var customValidator *validation.CustomValidations
 
 type errorResponse struct {
 	StatusCode int      `json:"statusCode"`
@@ -52,13 +55,14 @@ func setUpRouter() *gin.Engine {
 	// Endpoints below in same order as openapi.yaml
 
 	authorized.GET("/charts", getCharts)
+	authorized.GET("/charts/:name", getChart)
 
 	authorized.GET("/environments", getEnvs)
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/environments/:id", getEnv)
 	authorized.DELETE("/environments/:id", delEnv)
 
-	validation.SetupCustomValidations(validation.Context{
+	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
 	})
 
@@ -150,6 +154,22 @@ func getEnvs(c *gin.Context) {
 
 func getCharts(c *gin.Context) {
 	c.JSON(http.StatusOK, GetCharts())
+}
+
+func getChart(c *gin.Context) {
+	chartName := c.Param("name")
+	if !customValidator.ChartIsKnown(chartName) {
+		err := fmt.Errorf("Uknown chart: %s", chartName)
+		_ = c.AbortWithError(http.StatusNotFound, err)
+		return
+	}
+
+	chartDetails, err := GetChart(chartName)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, chartDetails)
 }
 
 func parseIDParam(c *gin.Context) (int64, error) {

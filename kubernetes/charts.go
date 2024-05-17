@@ -3,12 +3,14 @@ package kubernetes
 import (
 	"context"
 	"fmt"
+	"helm.sh/helm/v3/pkg/chart/loader"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/codeclysm/extract/v3"
@@ -19,7 +21,6 @@ import (
 var gitlabUrl = utils.GetEnv("GITLAB_URL", "https://gitlab.wikimedia.org")
 var projectPathRegex = regexp.MustCompile(gitlabUrl + `/(.+)`)
 
-// TODO: Charts should be stored in persistent storage: local volume or similar
 var chartsLocation = utils.GetEnv("CHARTS_LOCATION", "/tmp/catalyst/charts")
 var chartsFileMode = os.FileMode(0755)
 
@@ -34,6 +35,11 @@ type Chart struct {
 	Description string `json:"description"`
 	GitRepo     string `yaml:"gitRepo" json:"gitRepo"`
 	Directory   string `json:"directory"`
+}
+
+type ChartDetails struct {
+	Chart
+	DefaultValues map[string]interface{} `json:"defaultValues"`
 }
 
 func (cc *KnownCharts) Load() error {
@@ -60,10 +66,33 @@ func (cc *KnownCharts) Load() error {
 	return nil
 }
 
-func (chart *Chart) Download(chartDir string) error {
+func (chart *Chart) GetDetails() (*ChartDetails, error) {
+	chartPath, err := chart.Download()
+	if err != nil {
+		return nil, err
+	}
+
+	chrt, err := loader.Load(chartPath)
+	if err != nil {
+		return nil, err
+	}
+
+	chartDetails := &ChartDetails{
+		Chart:         *chart,
+		DefaultValues: chrt.Values,
+	}
+	return chartDetails, nil
+}
+
+func (chart *Chart) Download() (string, error) {
+	chartDir, err := selectChartDir()
+	if err != nil {
+		return "", err
+	}
+
 	matches := projectPathRegex.FindStringSubmatch(chart.GitRepo)
 	if len(matches) < 2 {
-		return fmt.Errorf(
+		return "", fmt.Errorf(
 			"could not parse the repo URL for chart '%s'. Check the chart configuration",
 			chart.Name,
 		)
@@ -80,21 +109,50 @@ func (chart *Chart) Download(chartDir string) error {
 		)
 	resp, err := http.Get(chartQuery)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	err = chart.extract(&resp.Body, chartDir)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	// Remote chart dir and chart name may be different. In that case, rename the extracted chart
 	// so it's accessible under the chart name
 	if trimmedRemoteDir != chart.Name {
-		return chart.renameChartDir(chartDir, trimmedRemoteDir)
+		err = chart.renameChartDir(chartDir, trimmedRemoteDir)
+		if err != nil {
+			return "", err
+		}
 	}
 
-	return nil
+	return filepath.Join(chartDir, chart.Name), nil
+}
+
+func selectChartDir() (string, error) {
+	chartDir := chartsLocation
+
+	// Local charts are useful during development
+	useLocalCharts := utils.GetEnv("USE_LOCAL_CHARTS", "false")
+	if skipDownload, _ := strconv.ParseBool(useLocalCharts); !skipDownload {
+		//NOTE: We always download the chart to make sure we have the latest version. Retrieved chart
+		//tarballs should be tiny (just a few KB) so this shouldn't be a problem. In the future we might
+		//still want to improve the approach, possibly a quick scrape of the remote Chart.yaml to compare
+		//`version` and `appVersion`.
+		//Even better, we could consider deploying our own chart repository. Among other possibilities
+		//for a chart repo, we have:
+		// * GitLab Pages: https://docs.gitlab.com/ee/user/project/pages/. Although it's possible it's
+		//disabled in our GitLab instance, I haven't tried
+		// * GitLab package registry: https://gitlab.wikimedia.org/help/user/packages/helm_repository/index.md
+		// In beta, not reliable
+		chartDir, err := os.MkdirTemp(chartsLocation, "remoteChart")
+		if err != nil {
+			return "", err
+		}
+		defer os.RemoveAll(chartDir)
+	}
+
+	return chartDir, nil
 }
 
 func (chart *Chart) extract(chartArchive *io.ReadCloser, dst string) error {
