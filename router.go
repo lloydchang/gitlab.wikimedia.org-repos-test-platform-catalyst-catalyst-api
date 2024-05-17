@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 
 	"github.com/gin-gonic/gin"
@@ -41,6 +42,7 @@ func setUpRouter() *gin.Engine {
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/charts", getCharts)
 	authorized.DELETE("/environments/:id", delEnv)
+	authorized.GET("/environments/:id/logs", getLogs)
 
 	validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
@@ -149,6 +151,20 @@ func getEnvs(c *gin.Context) {
 		handleCatalystError(c, err)
 	}
 	c.JSON(http.StatusOK, envs)
+}
+
+func getLogs(c *gin.Context) {
+	client, namespace := kubernetes.GetClientDetails()
+	id, err := parseIDParam(c)
+	if err != nil {
+		handleCatalystError(c, err)
+		return
+	}
+	logs, err := GetLogs(client, namespace, id)
+	if err != nil {
+		handleCatalystError(c, err)
+	}
+	c.JSON(http.StatusOK, logs)
 }
 
 func getCharts(c *gin.Context) {
