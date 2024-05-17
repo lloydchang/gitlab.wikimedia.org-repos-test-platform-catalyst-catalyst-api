@@ -7,7 +7,6 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gorm.io/gorm"
-	"log"
 )
 
 type ClientError interface {
@@ -102,7 +101,8 @@ func DeleteEnvironment(id int64) error {
 
 	_, err = HelmClient.DeleteRelease(env.ReleaseName, true)
 	if err != nil {
-		log.Printf("Failed to delete %s: %v", env.Name, err)
+		delErr := fmt.Errorf("Failed to delete release %s for environment %s", env.ReleaseName, env.Name)
+		return errors.Join(delErr, err)
 	}
 	return nil
 }
