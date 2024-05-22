@@ -53,7 +53,7 @@ func getUnknownChartError(valErr validator.FieldError) error {
 
 func (cv *CustomValidations) validEnvValues(fl validator.FieldLevel) bool {
 	obj, ok := fl.Field().Interface().(json.RawMessage)
-	return ok && model.JSON(obj).AsObject().Err == nil
+	return ok && model.AsObject(obj).Err == nil
 }
 
 func getNonValidEnvValuesError(valErr validator.FieldError) error {

@@ -7,14 +7,13 @@ import (
 
 // Utilities to handle dynamic JSON objects (i.e. without an associated schema/model)
 
-type JSON json.RawMessage
 type Object struct {
 	ObjImpl
 	Err error
 }
 type ObjImpl map[string]any
 
-func (js JSON) AsObject() Object {
+func AsObject(js json.RawMessage) Object {
 	var obj ObjImpl
 	err := json.Unmarshal(js, &obj)
 	if err != nil {

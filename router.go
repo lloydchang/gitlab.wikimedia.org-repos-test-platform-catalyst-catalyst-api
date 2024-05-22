@@ -106,7 +106,6 @@ func createEnv(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
-	env.ValuesAsObject = model.JSON(env.Values).AsObject()
 
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
