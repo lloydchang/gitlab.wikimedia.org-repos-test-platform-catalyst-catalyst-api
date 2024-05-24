@@ -8,12 +8,11 @@ import (
 	"os"
 	"strconv"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
-
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 )
 
 var customValidator *validation.CustomValidations
@@ -106,7 +105,6 @@ func createEnv(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
-
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
 	} else {

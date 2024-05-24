@@ -3,11 +3,15 @@ package validation
 import (
 	"encoding/json"
 	"fmt"
+
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
+
+	jsonschema "github.com/santhosh-tekuri/jsonschema/v5"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"helm.sh/helm/v3/pkg/chart/loader"
 )
 
 const KnownChart = "knownchart"
@@ -53,7 +57,37 @@ func getUnknownChartError(valErr validator.FieldError) error {
 
 func (cv *CustomValidations) validEnvValues(fl validator.FieldLevel) bool {
 	obj, ok := fl.Field().Interface().(json.RawMessage)
-	return ok && model.AsObject(obj).Err == nil
+	if !ok {
+		return ok && model.AsObject(obj).Err == nil
+	}
+	chart := cv.ctx.KnownCharts.Charts[0]
+	chartPath, err := chart.Download()
+	if err != nil {
+		return false
+	}
+
+	chrt, err := loader.Load(chartPath)
+	if err != nil {
+		return false
+	}
+
+	if len(model.AsObject(obj).ObjImpl) > 0 {
+		envValues := model.Object{
+			ObjImpl: chrt.Values,
+			Err:     nil,
+		}
+		envValues.DeepMerge(model.AsObject(obj))
+		sch, err := jsonschema.CompileString("values.json.schema", string(chrt.Schema))
+		if err != nil {
+			return false
+		}
+
+		err = sch.Validate(envValues.AsMap())
+		if err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func getNonValidEnvValuesError(valErr validator.FieldError) error {
