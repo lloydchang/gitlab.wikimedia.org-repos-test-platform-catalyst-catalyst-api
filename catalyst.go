@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
@@ -21,7 +22,7 @@ type DeletedEnv struct {
 	error
 }
 
-type EnvNotFound struct {
+type NotFound struct {
 	error
 }
 
@@ -29,7 +30,7 @@ func (de DuplicateEnv) isClientError() {}
 
 func (de DeletedEnv) isClientError() {}
 
-func (de EnvNotFound) isClientError() {}
+func (de NotFound) isClientError() {}
 
 func GetEnvironments() (*[]model.Environment, error) {
 	allEnvs, err := Repository.GetEnvs()
@@ -39,11 +40,11 @@ func GetEnvironments() (*[]model.Environment, error) {
 	return allEnvs, nil
 }
 
-func GetEnvironment(id int64) (*model.Environment, error) {
+func GetEnvironment(id uint) (*model.Environment, error) {
 	env, err := Repository.GetEnv(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, EnvNotFound{fmt.Errorf("environment %d does not exist", id)}
+			return nil, NotFound{fmt.Errorf("environment %d does not exist", id)}
 		}
 		return nil, err
 	}
@@ -66,7 +67,7 @@ func GetChart(chartName string) (*kubernetes.ChartDetails, error) {
 // creation was successful
 func CreateEnvironmentAsync(env *model.Environment) error {
 	env.Status = model.EnvStarting
-	err := Repository.SaveEnv(env)
+	err := Repository.SaveModel(env)
 	if err != nil {
 		if persistence.IsDuplicateEntry(err) {
 			return DuplicateEnv{fmt.Errorf("environment %s already exists", env.Name)}
@@ -78,7 +79,7 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 	// At this point we have inserted the new env in the DB and `env.ID` has been populated. Which
 	// means `env.ReleaseName` can now be set
 	env.ReleaseName = fmt.Sprintf("%s-%d", env.Name, env.ID)
-	err = Repository.SaveEnv(env)
+	err = Repository.SaveModel(env)
 	if err != nil {
 		return err
 	}
@@ -93,13 +94,13 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 	return nil
 }
 
-func DeleteEnvironment(id int64) error {
+func DeleteEnvironment(id uint) error {
 	env, err := GetEnvironment(id)
 	if err != nil {
 		return err
 	}
 
-	err = Repository.DeleteEnv(env)
+	err = Repository.SoftDeleteEnv(env)
 	if err != nil {
 		return err
 	}
@@ -110,4 +111,52 @@ func DeleteEnvironment(id int64) error {
 		return errors.Join(delErr, err)
 	}
 	return nil
+}
+
+func GetTokens() (*[]model.Token, error) {
+	var tokens []model.Token
+	err := Repository.Find(&tokens).Error
+	if err != nil {
+		return nil, err
+	}
+	return &tokens, nil
+}
+
+func CreateToken(token *model.Token) (string, error) {
+	baseTokenValue, err := uuid.NewRandom()
+	if err != nil {
+		return "", err
+	}
+
+	// Persist first so the id is populated
+	err = Repository.SaveModel(token)
+	if err != nil {
+		return "", err
+	}
+
+	tokenValue := fmt.Sprintf("%d-%s", token.Id, baseTokenValue)
+	encodedHash, err := HashFunction.EncodedHash(tokenValue)
+	if err != nil {
+		return "", Repository.DeleteDueToError(token, err)
+	}
+	token.EncodedHash = encodedHash
+
+	err = Repository.SaveModel(token)
+	if err != nil {
+		return "", Repository.DeleteDueToError(token, err)
+	}
+
+	return tokenValue, nil
+}
+
+func GetToken(id uint) (*model.Token, error) {
+	token := &model.Token{}
+	err := Repository.Get(token, id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, NotFound{fmt.Errorf("token %d does not exist", id)}
+		}
+		return nil, err
+	}
+	return token, nil
 }

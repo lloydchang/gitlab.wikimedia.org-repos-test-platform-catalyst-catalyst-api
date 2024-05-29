@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-//TODO: If our models become sufficiently complex, we should consider separating REST from persistence
-
 const (
 	EnvStarting = "starting"
 	EnvRunning  = "running"
@@ -31,7 +29,9 @@ type BaseEnvironment struct {
 	Values      json.RawMessage `json:"values" binding:"required,validvalues"`
 }
 
-func (env Environment) IsDeleted() bool {
+func (env *Environment) Persistable() {}
+
+func (env *Environment) IsDeleted() bool {
 	return env.Status == EnvDeleted
 }
 
@@ -40,11 +40,11 @@ func (env *Environment) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &baseEnv); err != nil {
 		return err
 	}
-	newEnv := &Environment{
+	newEnv := Environment{
 		BaseEnvironment: baseEnv,
 		ValuesAsObject:  AsObject(baseEnv.Values),
 	}
 
-	*env = *newEnv
+	*env = newEnv
 	return newEnv.ValuesAsObject.Err
 }

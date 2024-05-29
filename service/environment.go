@@ -30,7 +30,7 @@ func NewEnvironmentService(repo *persistence.Repository, hc *kubernetes.HelmClie
 
 func (es *EnvironmentService) MarkAsFailed(env *model.Environment, originalError error) error {
 	env.Status = model.EnvFailed
-	errUpd := es.repo.SaveEnv(env)
+	errUpd := es.repo.SaveModel(env)
 	if errUpd != nil {
 		return errors.Join(errUpd, originalError)
 	} else {
@@ -80,7 +80,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 			// succeeded. We verify the K8s deployments too
 			if allK8sDeploymentsAreAvailable(rel) {
 				env.Status = model.EnvRunning
-				err = es.repo.SaveEnv(env)
+				err = es.repo.SaveModel(env)
 				if err != nil {
 					log.Printf("%v", err)
 				}

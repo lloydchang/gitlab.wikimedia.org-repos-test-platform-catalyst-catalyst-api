@@ -24,11 +24,11 @@ type errorResponse struct {
 	Details    []string `json:"details"`
 }
 
-type InvalidIDError struct {
+type InvalidIdError struct {
 	error
 }
 
-func (de InvalidIDError) isClientError() {}
+func (de InvalidIdError) isClientError() {}
 
 func RunRouter(address string) {
 	router := setUpRouter()
@@ -45,7 +45,7 @@ func setUpRouter() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 	router.Use(addErrorsToResponse)
-	router.GET("/healthz", func(c *gin.Context) { c.Status(200) })
+	router.Any("/healthz", func(c *gin.Context) { c.Status(200) })
 
 	authorized := router.Group("/api")
 	if !skipAuth {
@@ -61,6 +61,10 @@ func setUpRouter() *gin.Engine {
 	authorized.POST("/environments", createEnv)
 	authorized.GET("/environments/:id", getEnv)
 	authorized.DELETE("/environments/:id", delEnv)
+
+	authorized.GET("/apiTokens", getTokens)
+	authorized.POST("/apiTokens", createToken)
+	authorized.GET("/apiTokens/:id", getToken)
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
@@ -115,7 +119,7 @@ func createEnv(c *gin.Context) {
 }
 
 func getEnv(c *gin.Context) {
-	id, err := parseIDParam(c)
+	id, err := parseIdParam(c)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -129,7 +133,7 @@ func getEnv(c *gin.Context) {
 }
 
 func delEnv(c *gin.Context) {
-	id, err := parseIDParam(c)
+	id, err := parseIdParam(c)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -171,12 +175,53 @@ func getChart(c *gin.Context) {
 	c.JSON(http.StatusOK, chartDetails)
 }
 
-func parseIDParam(c *gin.Context) (int64, error) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+func getTokens(c *gin.Context) {
+	tokens, err := GetTokens()
 	if err != nil {
-		return id, InvalidIDError{err}
+		handleError(c, err)
+		return
 	}
-	return id, nil
+	c.JSON(http.StatusOK, tokens)
+}
+
+func createToken(c *gin.Context) {
+	var token model.Token
+	if err := c.BindJSON(&token); err != nil {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
+	if value, err := CreateToken(&token); err != nil {
+		handleError(c, err)
+	} else {
+		tokenResponse := model.TokenCreationResponse{
+			Token: token,
+			Value: value,
+		}
+		c.JSON(http.StatusCreated, tokenResponse)
+	}
+}
+
+func getToken(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
+	token, err := GetToken(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, token)
+}
+
+func parseIdParam(c *gin.Context) (uint, error) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		return 0, InvalidIdError{err}
+	}
+	return uint(id), nil
 }
 
 func handleError(c *gin.Context, err error) {
@@ -185,7 +230,7 @@ func handleError(c *gin.Context, err error) {
 	}
 	if _, ok := err.(DeletedEnv); ok {
 		_ = c.AbortWithError(http.StatusGone, err)
-	} else if _, ok := err.(EnvNotFound); ok {
+	} else if _, ok := err.(NotFound); ok {
 		_ = c.AbortWithError(http.StatusNotFound, err)
 	} else if _, ok := err.(ClientError); ok {
 		_ = c.AbortWithError(http.StatusBadRequest, err)

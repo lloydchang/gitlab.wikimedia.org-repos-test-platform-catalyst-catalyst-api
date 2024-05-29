@@ -1,9 +1,14 @@
 package persistence
 
 import (
+	"errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gorm.io/gorm"
 )
+
+type Persistable interface {
+	Persistable()
+}
 
 type Repository struct {
 	*gorm.DB
@@ -12,23 +17,44 @@ type Repository struct {
 func NewRepository(db *gorm.DB) (*Repository, error) {
 	repo := Repository{db}
 	// Create/migrate DB tables
-	err := repo.AutoMigrate(&model.Environment{})
+	err := repo.AutoMigrate(
+		&model.Environment{},
+		&model.Token{},
+	)
 	if err != nil {
 		return nil, err
 	}
 	return &repo, nil
 }
 
-// SaveEnv Upsert-type function
-func (rep *Repository) SaveEnv(env *model.Environment) error {
-	res := rep.Save(env)
+// SaveModel Upsert-type function for model structs
+func (rep *Repository) SaveModel(model Persistable) error {
+	res := rep.Save(model)
 	if res.Error != nil {
 		return res.Error
 	}
 	return nil
 }
 
-func (rep *Repository) GetEnv(id int64) (*model.Environment, error) {
+func (rep *Repository) Get(obj Persistable, id uint) error {
+	res := rep.First(&obj, id)
+	if res.Error != nil {
+		return res.Error
+	}
+
+	return nil
+}
+
+func (rep *Repository) DeleteDueToError(model Persistable, originalError error) error {
+	err := rep.Delete(model).Error
+	if err != nil {
+		return errors.Join(err, originalError)
+	} else {
+		return originalError
+	}
+}
+
+func (rep *Repository) GetEnv(id uint) (*model.Environment, error) {
 	var env model.Environment
 	// unscoped queries include soft-deleted entries
 	res := rep.Unscoped().First(&env, id)
@@ -47,10 +73,10 @@ func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
 	return &env, nil
 }
 
-// DeleteEnv soft-delete when model has gorm.DeleteAt field
-func (rep *Repository) DeleteEnv(env *model.Environment) error {
+// SoftDeleteEnv soft-delete when model has gorm.DeleteAt field
+func (rep *Repository) SoftDeleteEnv(env *model.Environment) error {
 	env.Status = model.EnvDeleted
-	err := rep.SaveEnv(env)
+	err := rep.SaveModel(env)
 	if err != nil {
 		return err
 	}
