@@ -27,6 +27,8 @@ spec:
           value: "{{ .Release.Name }}-{{ .Values.app.db.host }}"
         - name: DB_DATABASE
           value: "{{ .Values.mariadb.auth.database }}"
+        - name: ADMIN_TOKEN
+          value: "{{ .Values.app.adminToken }}"
         livenessProbe:
           httpGet:
             path: /healthz
@@ -35,4 +37,4 @@ spec:
             - name: Custom-Header
               value: Awesome
           initialDelaySeconds: 3
-          periodSeconds: 3
+          periodSeconds: 60

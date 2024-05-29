@@ -40,6 +40,7 @@ func loadKnownCharts() {
 }
 
 func setUpCrypto() {
+	VerifyAdminToken()
 	saltF := crypto.RandSalt{}
 	HashFunction = crypto.DefaultArgon2idHash(saltF)
 }

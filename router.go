@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strconv"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
@@ -37,34 +36,30 @@ func RunRouter(address string) {
 }
 
 func setUpRouter() *gin.Engine {
-	Token = os.Getenv("AUTH_TOKEN")
-	// Useful for dev
-	skipAuth, err := strconv.ParseBool(utils.GetEnv("SKIP_AUTH", "false"))
-	utils.HandleError(err)
-
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 	router.Use(addErrorsToResponse)
 	router.Any("/healthz", func(c *gin.Context) { c.Status(200) })
 
-	authorized := router.Group("/api")
-	if !skipAuth {
-		authorized.Use(TokenAuth)
+	api := router.Group("/api")
+	apiTokens := api.Group("/apiTokens")
+	if !SkipAuth() {
+		apiTokens.Use(AdminAccess)
 	}
 
 	// Endpoints below in same order as openapi.yaml
 
-	authorized.GET("/charts", getCharts)
-	authorized.GET("/charts/:name", getChart)
+	api.GET("/charts", getCharts)
+	api.GET("/charts/:name", getChart)
 
-	authorized.GET("/environments", getEnvs)
-	authorized.POST("/environments", createEnv)
-	authorized.GET("/environments/:id", getEnv)
-	authorized.DELETE("/environments/:id", delEnv)
+	api.GET("/environments", getEnvs)
+	api.POST("/environments", createEnv)
+	api.GET("/environments/:id", getEnv)
+	api.DELETE("/environments/:id", delEnv)
 
-	authorized.GET("/apiTokens", getTokens)
-	authorized.POST("/apiTokens", createToken)
-	authorized.GET("/apiTokens/:id", getToken)
+	apiTokens.GET("", getTokens)
+	apiTokens.POST("", createToken)
+	apiTokens.GET("/:id", getToken)
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
