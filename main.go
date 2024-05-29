@@ -1,6 +1,7 @@
 package main
 
 import (
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
@@ -8,17 +9,20 @@ import (
 )
 
 var (
-	Repository  *persistence.Repository
-	HelmClient  *kubernetes.HelmClient
-	KnownCharts kubernetes.KnownCharts
-	EnvService  *service.EnvironmentService
+	Repository   *persistence.Repository
+	HelmClient   *kubernetes.HelmClient
+	HashFunction crypto.Hash
+	KnownCharts  kubernetes.KnownCharts
+	EnvService   *service.EnvironmentService
 )
 
 func main() {
 	setUpPersistence()
 	loadKnownCharts()
+	setUpCrypto()
 	HelmClient = kubernetes.NewHelmClient(KnownCharts)
 	EnvService = service.NewEnvironmentService(Repository, HelmClient)
+
 	RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
 }
 
@@ -33,4 +37,9 @@ func loadKnownCharts() {
 	KnownCharts = kubernetes.KnownCharts{}
 	err := KnownCharts.Load()
 	utils.HandleError(err)
+}
+
+func setUpCrypto() {
+	saltF := crypto.RandSalt{}
+	HashFunction = crypto.DefaultArgon2idHash(saltF)
 }
