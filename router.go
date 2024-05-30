@@ -104,7 +104,9 @@ func createEnv(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
-	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
+	envValues, chrt := EnvService.MergeUserAndChartValues(&env)
+	if _, err := customValidator.ValidateEnvParameters(&envValues, chrt); err != nil {
+		err = ValuesLintFailed{err}
 		handleError(c, err)
 		return
 	}
@@ -159,7 +161,7 @@ func getCharts(c *gin.Context) {
 func getChart(c *gin.Context) {
 	chartName := c.Param("name")
 	if !customValidator.ChartIsKnown(chartName) {
-		err := fmt.Errorf("Uknown chart: %s", chartName)
+		err := fmt.Errorf("unknown chart: %s", chartName)
 		_ = c.AbortWithError(http.StatusNotFound, err)
 		return
 	}
@@ -229,6 +231,8 @@ func handleError(c *gin.Context, err error) {
 		_ = c.AbortWithError(http.StatusGone, err)
 	} else if _, ok := err.(NotFound); ok {
 		_ = c.AbortWithError(http.StatusNotFound, err)
+	} else if _, ok := err.(ValuesLintFailed); ok {
+		_ = c.AbortWithError(http.StatusUnprocessableEntity, err)
 	} else if _, ok := err.(ClientError); ok {
 		_ = c.AbortWithError(http.StatusBadRequest, err)
 	} else {

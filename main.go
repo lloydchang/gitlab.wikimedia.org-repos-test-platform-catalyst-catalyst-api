@@ -21,8 +21,7 @@ func main() {
 	loadKnownCharts()
 	setUpCrypto()
 	HelmClient = kubernetes.NewHelmClient(KnownCharts)
-	EnvService = service.NewEnvironmentService(Repository, HelmClient)
-
+	EnvService = service.NewEnvironmentService(Repository, HelmClient, KnownCharts)
 	RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
 }
 
