@@ -3,6 +3,7 @@ package validation
 import (
 	"encoding/json"
 	"fmt"
+
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os/user"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
@@ -9,18 +11,22 @@ import (
 )
 
 var (
-	Repository   *persistence.Repository
-	HelmClient   *kubernetes.HelmClient
-	HashFunction crypto.Hash
-	KnownCharts  kubernetes.KnownCharts
-	EnvService   *service.EnvironmentService
+	Repository       *persistence.Repository
+	HelmClient       *kubernetes.HelmClient
+	KubernetesClient *kubernetes.KubernetesClient
+	HashFunction     crypto.Hash
+	KnownCharts      kubernetes.KnownCharts
+	EnvService       *service.EnvironmentService
 )
 
 func main() {
 	setUpPersistence()
 	loadKnownCharts()
 	setUpCrypto()
-	HelmClient = kubernetes.NewHelmClient(KnownCharts)
+	usr, _ := user.Current()
+	kubeConfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
+	HelmClient = kubernetes.NewHelmClient(KnownCharts, kubeConfig)
+	KubernetesClient = kubernetes.NewKubernetesClient(kubeConfig)
 	EnvService = service.NewEnvironmentService(Repository, HelmClient)
 
 	RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))

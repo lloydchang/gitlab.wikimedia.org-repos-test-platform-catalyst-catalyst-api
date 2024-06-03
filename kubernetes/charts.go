@@ -3,7 +3,6 @@ package kubernetes
 import (
 	"context"
 	"fmt"
-	"helm.sh/helm/v3/pkg/chart/loader"
 	"io"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	"github.com/codeclysm/extract/v3"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gopkg.in/yaml.v2"
+	"helm.sh/helm/v3/pkg/chart/loader"
 )
 
 var gitlabUrl = utils.GetEnv("GITLAB_URL", "https://gitlab.wikimedia.org")

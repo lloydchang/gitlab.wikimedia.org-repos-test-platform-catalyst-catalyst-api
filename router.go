@@ -56,6 +56,7 @@ func setUpRouter() *gin.Engine {
 	api.POST("/environments", createEnv)
 	api.GET("/environments/:id", getEnv)
 	api.DELETE("/environments/:id", delEnv)
+	api.GET("/environments/:id/logs", getEnvLogs)
 
 	apiTokens.GET("", getTokens)
 	apiTokens.POST("", createToken)
@@ -148,6 +149,20 @@ func getEnvs(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, envs)
+}
+
+func getEnvLogs(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	logs, err := GetEnvironmentLogs(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, logs)
 }
 
 func getCharts(c *gin.Context) {

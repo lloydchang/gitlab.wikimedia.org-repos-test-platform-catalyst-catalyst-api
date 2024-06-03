@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
@@ -111,6 +112,19 @@ func DeleteEnvironment(id uint) error {
 		return errors.Join(delErr, err)
 	}
 	return nil
+}
+
+func GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
+	env, err := GetEnvironment(id)
+	if err != nil {
+		return nil, err
+	}
+	var logs []kubernetes.PodLogs
+	logs, err = KubernetesClient.GetContainerLogs(env, logs)
+	if err != nil {
+		return nil, err
+	}
+	return logs, nil
 }
 
 func GetTokens() (*[]model.Token, error) {

@@ -3,7 +3,6 @@ package kubernetes
 import (
 	"log"
 	"os"
-	"os/user"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
@@ -19,12 +18,11 @@ type HelmClient struct {
 	knownCharts  KnownCharts
 }
 
-func NewHelmClient(knownCharts KnownCharts) *HelmClient {
+func NewHelmClient(knownCharts KnownCharts, kubeconfig string) *HelmClient {
 	helmClient := new(HelmClient)
 
 	helmClient.settings = cli.New()
-	usr, _ := user.Current()
-	helmClient.settings.KubeConfig = utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
+	helmClient.settings.KubeConfig = kubeconfig
 	//TODO: `default` is temporary
 	helmClient.settings.SetNamespace("default")
 
