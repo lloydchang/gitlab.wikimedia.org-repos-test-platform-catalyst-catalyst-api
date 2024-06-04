@@ -62,6 +62,7 @@ func setUpRouter() *gin.Engine {
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
+		EnvService:  EnvService,
 	})
 
 	return router

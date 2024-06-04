@@ -3,6 +3,7 @@ package validation
 import (
 	"encoding/json"
 	"fmt"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"log"
 
 	"github.com/gin-gonic/gin/binding"
@@ -31,6 +32,7 @@ type CustomValidations struct {
 
 type Context struct {
 	KnownCharts kubernetes.KnownCharts
+	EnvService  *service.EnvironmentService
 }
 
 func SetupCustomValidations(ctx Context) *CustomValidations {
