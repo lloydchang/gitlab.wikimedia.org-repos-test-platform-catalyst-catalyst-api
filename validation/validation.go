@@ -3,6 +3,7 @@ package validation
 import (
 	"encoding/json"
 	"fmt"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
@@ -48,17 +49,19 @@ func (cv *CustomValidations) ChartIsKnown(chartName string) bool {
 
 func (cv *CustomValidations) ValidateEnvParameters(env *model.Environment) (bool, error) {
 	envValues, chart, err := cv.ctx.EnvService.MergeUserAndChartValues(env)
-	//TODO: Modify to return errors as their actual type not ClientError
 	if err != nil {
 		return false, err
 	}
+	// TODO: The Schema is optional, we should only validate if it's present
 	sch, err := jsonschema.CompileString("values.json.schema", string(chart.Schema))
 	if err != nil {
-		return false, err
+		ics := catalystError.InvalidChartSchema{Err: err}
+		return false, ics
 	}
 
 	if err = sch.Validate(envValues.AsMap()); err != nil {
-		return false, err
+		iev := catalystError.InvalidEnvValues{Err: err}
+		return false, iev
 	}
 
 	return true, nil

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
@@ -21,12 +22,6 @@ type errorResponse struct {
 	StatusText string   `json:"statusText"`
 	Details    []string `json:"details"`
 }
-
-type InvalidIdError struct {
-	error
-}
-
-func (de InvalidIdError) isClientError() {}
 
 func RunRouter(address string) {
 	router := setUpRouter()
@@ -107,7 +102,6 @@ func createEnv(c *gin.Context) {
 		return
 	}
 	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
-		err = ValuesLintFailed{err}
 		handleError(c, err)
 		return
 	}
@@ -233,7 +227,7 @@ func getToken(c *gin.Context) {
 func parseIdParam(c *gin.Context) (uint, error) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		return 0, InvalidIdError{err}
+		return 0, catalystError.InvalidId{Err: err}
 	}
 	return uint(id), nil
 }
@@ -242,13 +236,13 @@ func handleError(c *gin.Context, err error) {
 	if err == nil {
 		return
 	}
-	if _, ok := err.(DeletedEnv); ok {
+	if _, ok := err.(catalystError.DeletedEntry); ok {
 		_ = c.AbortWithError(http.StatusGone, err)
-	} else if _, ok := err.(NotFound); ok {
+	} else if _, ok := err.(catalystError.UnknownEntry); ok {
 		_ = c.AbortWithError(http.StatusNotFound, err)
-	} else if _, ok := err.(ValuesLintFailed); ok {
+	} else if _, ok := err.(catalystError.InvalidRequestData); ok {
 		_ = c.AbortWithError(http.StatusUnprocessableEntity, err)
-	} else if _, ok := err.(ClientError); ok {
+	} else if _, ok := err.(catalystError.ClientError); ok {
 		_ = c.AbortWithError(http.StatusBadRequest, err)
 	} else {
 		//TODO: We should look into adding a structured logging library/framework

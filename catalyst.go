@@ -3,41 +3,13 @@ package main
 import (
 	"errors"
 	"fmt"
-
 	"github.com/google/uuid"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gorm.io/gorm"
 )
-
-type ClientError interface {
-	isClientError()
-}
-
-type DuplicateEnv struct {
-	error
-}
-
-type DeletedEnv struct {
-	error
-}
-
-type NotFound struct {
-	error
-}
-
-type ValuesLintFailed struct {
-	error
-}
-
-func (de DuplicateEnv) isClientError() {}
-
-func (de DeletedEnv) isClientError() {}
-
-func (de NotFound) isClientError() {}
-
-func (de ValuesLintFailed) isClientError() {}
 
 func GetEnvironments() (*[]model.Environment, error) {
 	allEnvs, err := Repository.GetEnvs()
@@ -51,12 +23,14 @@ func GetEnvironment(id uint) (*model.Environment, error) {
 	env, err := Repository.GetEnv(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, NotFound{fmt.Errorf("environment %d does not exist", id)}
+			ue := catalystError.UnknownEntry{Err: fmt.Errorf("environment %d does not exist", id)}
+			return nil, ue
 		}
 		return nil, err
 	}
 	if env.IsDeleted() {
-		return nil, DeletedEnv{fmt.Errorf("environment %s has been deleted", env.Name)}
+		de := catalystError.DeletedEntry{Err: fmt.Errorf("environment %s has been deleted", env.Name)}
+		return nil, de
 	}
 	return env, nil
 }
@@ -77,7 +51,8 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 	err := Repository.SaveModel(env)
 	if err != nil {
 		if persistence.IsDuplicateEntry(err) {
-			return DuplicateEnv{fmt.Errorf("environment %s already exists", env.Name)}
+			de := catalystError.DuplicateEntry{Err: fmt.Errorf("environment %s already exists", env.Name)}
+			return de
 		} else {
 			return err
 		}
@@ -174,7 +149,8 @@ func GetToken(id uint) (*model.Token, error) {
 	err := Repository.Get(token, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, NotFound{fmt.Errorf("token %d does not exist", id)}
+			ue := catalystError.UnknownEntry{Err: fmt.Errorf("token %d does not exist", id)}
+			return nil, ue
 		}
 		return nil, err
 	}

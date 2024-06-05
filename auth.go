@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/gin-gonic/gin"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"log"
 	"net/http"
@@ -50,7 +51,7 @@ func AdminAccess(c *gin.Context) {
 	tokenId, _ := strconv.ParseUint(tokenParts[0], 10, 64)
 	tokenEntry, err := GetToken(uint(tokenId))
 	if err != nil {
-		if _, ok = err.(NotFound); ok {
+		if _, ok = err.(catalystError.UnknownEntry); ok {
 			handleNonValidToken(c)
 		} else {
 			log.Printf("%v", err)
