@@ -27,8 +27,7 @@ func main() {
 	kubeConfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
 	HelmClient = kubernetes.NewHelmClient(KnownCharts, kubeConfig)
 	KubernetesClient = kubernetes.NewKubernetesClient(kubeConfig)
-	EnvService = service.NewEnvironmentService(Repository, HelmClient)
-
+	EnvService = service.NewEnvironmentService(Repository, HelmClient, KnownCharts)
 	RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
 }
 

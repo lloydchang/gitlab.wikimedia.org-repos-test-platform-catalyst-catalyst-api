@@ -27,11 +27,17 @@ type NotFound struct {
 	error
 }
 
+type ValuesLintFailed struct {
+	error
+}
+
 func (de DuplicateEnv) isClientError() {}
 
 func (de DeletedEnv) isClientError() {}
 
 func (de NotFound) isClientError() {}
+
+func (de ValuesLintFailed) isClientError() {}
 
 func GetEnvironments() (*[]model.Environment, error) {
 	allEnvs, err := Repository.GetEnvs()
@@ -108,7 +114,7 @@ func DeleteEnvironment(id uint) error {
 
 	_, err = HelmClient.DeleteRelease(env.ReleaseName, true)
 	if err != nil {
-		delErr := fmt.Errorf("Failed to delete release %s for environment %s", env.ReleaseName, env.Name)
+		delErr := fmt.Errorf("failed to delete release %s for environment %s", env.ReleaseName, env.Name)
 		return errors.Join(delErr, err)
 	}
 	return nil

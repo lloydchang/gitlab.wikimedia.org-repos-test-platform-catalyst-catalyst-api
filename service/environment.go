@@ -13,6 +13,8 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"helm.sh/helm/v3/pkg/chart"
+	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/release"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -21,12 +23,13 @@ import (
 var deploymentTimeout, _ = strconv.Atoi(utils.GetEnv("DEPLOYMENT_TIMEOUT", "10"))
 
 type EnvironmentService struct {
-	repo *persistence.Repository
-	hc   *kubernetes.HelmClient
+	repo        *persistence.Repository
+	hc          *kubernetes.HelmClient
+	knownCharts kubernetes.KnownCharts
 }
 
-func NewEnvironmentService(repo *persistence.Repository, hc *kubernetes.HelmClient) *EnvironmentService {
-	return &EnvironmentService{repo: repo, hc: hc}
+func NewEnvironmentService(repo *persistence.Repository, hc *kubernetes.HelmClient, knownCharts kubernetes.KnownCharts) *EnvironmentService {
+	return &EnvironmentService{repo: repo, hc: hc, knownCharts: knownCharts}
 }
 
 func (es *EnvironmentService) MarkAsFailed(env *model.Environment, originalError error) error {
@@ -91,6 +94,29 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 			time.Sleep(15 * time.Second)
 		}
 	}
+}
+
+func (es *EnvironmentService) MergeUserAndChartValues(env *model.Environment) (model.Object, *chart.Chart, error) {
+	chart := es.knownCharts.ByName[env.ChartName]
+	chartPath, err := chart.Download()
+	if err != nil {
+		return model.Object{}, nil, err
+	}
+
+	chrt, err := loader.Load(chartPath)
+	if err != nil {
+		return model.Object{}, nil, err
+	}
+
+	chartValues := model.Object{
+		ObjImpl: chrt.Values,
+		Err:     nil,
+	}
+
+	if len(env.ValuesAsObject.ObjImpl) > 0 {
+		chartValues.DeepMerge(env.ValuesAsObject)
+	}
+	return chartValues, chrt, nil
 }
 
 func allK8sDeploymentsAreAvailable(rel *release.Release) bool {

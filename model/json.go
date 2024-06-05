@@ -107,3 +107,7 @@ func deepMerge(dst map[string]any, src map[string]any) {
 		}
 	}
 }
+
+func (obj1 Object) AsMap() map[string]interface{} {
+	return obj1.ObjImpl
+}

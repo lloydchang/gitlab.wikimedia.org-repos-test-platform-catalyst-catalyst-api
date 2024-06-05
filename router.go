@@ -7,12 +7,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
-
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 )
 
 var customValidator *validation.CustomValidations
@@ -64,6 +63,7 @@ func setUpRouter() *gin.Engine {
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
+		EnvService:  EnvService,
 	})
 
 	return router
@@ -106,7 +106,11 @@ func createEnv(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
-
+	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
+		err = ValuesLintFailed{err}
+		handleError(c, err)
+		return
+	}
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
 	} else {
@@ -172,7 +176,7 @@ func getCharts(c *gin.Context) {
 func getChart(c *gin.Context) {
 	chartName := c.Param("name")
 	if !customValidator.ChartIsKnown(chartName) {
-		err := fmt.Errorf("Uknown chart: %s", chartName)
+		err := fmt.Errorf("unknown chart: %s", chartName)
 		_ = c.AbortWithError(http.StatusNotFound, err)
 		return
 	}
@@ -242,6 +246,8 @@ func handleError(c *gin.Context, err error) {
 		_ = c.AbortWithError(http.StatusGone, err)
 	} else if _, ok := err.(NotFound); ok {
 		_ = c.AbortWithError(http.StatusNotFound, err)
+	} else if _, ok := err.(ValuesLintFailed); ok {
+		_ = c.AbortWithError(http.StatusUnprocessableEntity, err)
 	} else if _, ok := err.(ClientError); ok {
 		_ = c.AbortWithError(http.StatusBadRequest, err)
 	} else {
