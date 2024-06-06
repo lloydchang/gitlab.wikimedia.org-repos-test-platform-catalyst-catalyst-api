@@ -398,24 +398,28 @@ components:
           type: string
           description: "The name of a pod"
           example: "mediawiki-cbc889965-wf4ld"
-        container:
-          type: string
-          description: "the name of the container in the pod"
-          example: "mw-web"
-        logs:
+        containers:
           type: array
           items:
             type: object
             properties:
-              timestamp:
+              name:
                 type: string
-                format: date-time
-                description: "The timestamp of the log entry"
-                example: "2024-03-12T19:11:43Z"
-              log:
-                type: string
-                description: "The log message"
-                example: "Beep boop beep"
+                example: "mw-mariadb"
+              logs:
+                type: array 
+                items:
+                  type: object
+                  properties:
+                    timestamp:
+                      type: string
+                      format: date-time
+                      description: "The timestamp of the log entry"
+                      example: "2024-03-12T19:11:43Z"
+                    log:
+                      type: string
+                      description: "The log message"
+                      example: "Beep boop beep"
       description: "A collection of logs from a container, with each log entry including a timestamp and log message"
     KubernetesEvent:
       type: object
