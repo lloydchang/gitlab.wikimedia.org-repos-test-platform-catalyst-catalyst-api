@@ -12,6 +12,10 @@ spec:
       labels:
         app: catalyst-api
     spec:
+      volumes:
+        - name: catalyst-data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-catalyst-claim
       containers:
       - name: catalyst-api
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -29,6 +33,11 @@ spec:
           value: "{{ .Values.mariadb.auth.database }}"
         - name: ADMIN_TOKEN
           value: "{{ .Values.app.adminToken }}"
+        - name: K8S_CONFIG_PATH
+          value: "/app/run/catalyst/kubeconfig.yaml"
+        volumeMounts:
+        - name: catalyst-data
+          mountPath: /app/run/catalyst
         livenessProbe:
           httpGet:
             path: /healthz
@@ -38,3 +47,13 @@ spec:
               value: Awesome
           initialDelaySeconds: 3
           periodSeconds: 60
+      initContainers:
+      - name: inject-kubeconfig
+        image: docker-registry.wikimedia.org/bookworm:latest
+        env:
+          - name: KUBECONFIG
+            value: "{{ .Values.app.b64Kubeconfig }}"
+        volumeMounts:
+        - name: catalyst-data
+          mountPath: /app/run/catalyst
+        command: ["bash", "-ec", 'echo "$KUBECONFIG" | base64 -d >/app/run/catalyst/kubeconfig.yaml']
