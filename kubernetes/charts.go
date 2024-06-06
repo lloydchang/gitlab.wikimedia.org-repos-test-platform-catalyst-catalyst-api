@@ -84,8 +84,18 @@ func (chart *Chart) GetDetails() (*ChartDetails, error) {
 	return chartDetails, nil
 }
 
+//TODO: Right now this is called twice during a regular env creation workflow: once to lint values.yaml
+//and once to actually deploy the chart. Refactor to avoid the duplication
 func (chart *Chart) Download() (string, error) {
-	chartDir, err := selectChartDir()
+	// Local charts are useful during development
+	useLocalCharts := utils.GetEnv("USE_LOCAL_CHARTS", "false")
+	if skipDownload, _ := strconv.ParseBool(useLocalCharts); skipDownload {
+		return filepath.Join(chartsLocation, chart.Name), nil
+	}
+
+	// TODO: refactor the way a chart is downloaded + loaded into memory so we can also clean up
+	// the temporary chart dir
+	chartDir, err := os.MkdirTemp(chartsLocation, "remoteChart")
 	if err != nil {
 		return "", err
 	}
@@ -127,32 +137,6 @@ func (chart *Chart) Download() (string, error) {
 	}
 
 	return filepath.Join(chartDir, chart.Name), nil
-}
-
-func selectChartDir() (string, error) {
-	chartDir := chartsLocation
-
-	// Local charts are useful during development
-	useLocalCharts := utils.GetEnv("USE_LOCAL_CHARTS", "false")
-	if skipDownload, _ := strconv.ParseBool(useLocalCharts); !skipDownload {
-		//NOTE: We always download the chart to make sure we have the latest version. Retrieved chart
-		//tarballs should be tiny (just a few KB) so this shouldn't be a problem. In the future we might
-		//still want to improve the approach, possibly a quick scrape of the remote Chart.yaml to compare
-		//`version` and `appVersion`.
-		//Even better, we could consider deploying our own chart repository. Among other possibilities
-		//for a chart repo, we have:
-		// * GitLab Pages: https://docs.gitlab.com/ee/user/project/pages/. Although it's possible it's
-		//disabled in our GitLab instance, I haven't tried
-		// * GitLab package registry: https://gitlab.wikimedia.org/help/user/packages/helm_repository/index.md
-		// In beta, not reliable
-		chartDir, err := os.MkdirTemp(chartsLocation, "remoteChart")
-		if err != nil {
-			return "", err
-		}
-		defer os.RemoveAll(chartDir)
-	}
-
-	return chartDir, nil
 }
 
 func (chart *Chart) extract(chartArchive *io.ReadCloser, dst string) error {
