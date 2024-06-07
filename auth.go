@@ -2,15 +2,16 @@ package main
 
 import (
 	"fmt"
-	"github.com/gin-gonic/gin"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"log"
 	"net/http"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/gin-gonic/gin"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
 const tokenPrefix = "ApiToken"
@@ -63,6 +64,34 @@ func AdminAccess(c *gin.Context) {
 	if HashFunction.Match(token, tokenEntry.EncodedHash) {
 		err = fmt.Errorf("Admin access required")
 		_ = c.AbortWithError(http.StatusForbidden, err)
+	} else {
+		handleNonValidToken(c)
+	}
+}
+
+func UserAccess(c *gin.Context) {
+	token, ok := extractToken(c)
+	if !ok {
+		handleNonValidToken(c)
+		return
+	}
+	tokenParts := strings.SplitN(token, "-", 2)
+	tokenId, _ := strconv.ParseUint(tokenParts[0], 10, 64)
+	tokenEntry, err := GetToken(uint(tokenId))
+
+	if err != nil {
+		if _, ok = err.(catalystError.UnknownEntry); ok {
+			handleNonValidToken(c)
+		} else {
+			log.Printf("%v", err)
+			c.AbortWithStatus(http.StatusInternalServerError)
+		}
+		return
+	}
+
+	if HashFunction.Match(token, tokenEntry.EncodedHash) {
+		c.Set("ownerID", tokenParts[0])
+		return
 	} else {
 		handleNonValidToken(c)
 	}

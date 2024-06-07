@@ -40,17 +40,19 @@ func setUpRouter() *gin.Engine {
 	if !SkipAuth() {
 		apiTokens.Use(AdminAccess)
 	}
-
+	//for every api action on env, add middleware from UserAccess?
 	// Endpoints below in same order as openapi.yaml
 
 	api.GET("/charts", getCharts)
 	api.GET("/charts/:name", getChart)
 
-	api.GET("/environments", getEnvs)
-	api.POST("/environments", createEnv)
-	api.GET("/environments/:id", getEnv)
-	api.DELETE("/environments/:id", delEnv)
-	api.GET("/environments/:id/logs", getEnvLogs)
+	environments := api.Group("/environments")
+	environments.Use(UserAccess)
+	environments.GET("", getEnvs)
+	environments.POST("", createEnv)
+	environments.GET("/:id", getEnv)
+	environments.DELETE("/:id", delEnv)
+	environments.GET("/:id/logs", getEnvLogs)
 
 	apiTokens.GET("", getTokens)
 	apiTokens.POST("", createToken)
