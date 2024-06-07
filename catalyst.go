@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"

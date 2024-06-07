@@ -40,7 +40,6 @@ func setUpRouter() *gin.Engine {
 	if !SkipAuth() {
 		apiTokens.Use(AdminAccess)
 	}
-	//for every api action on env, add middleware from UserAccess?
 	// Endpoints below in same order as openapi.yaml
 
 	api.GET("/charts", getCharts)
@@ -106,6 +105,15 @@ func createEnv(c *gin.Context) {
 	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
 		handleError(c, err)
 		return
+	}
+	ownerId, _ := c.Get("ownerID")
+	if ownerId != nil {
+		OwnerIDUint, ok := ownerId.(uint)
+		if !ok {
+			handleError(c, fmt.Errorf("OwnerID must be an integer"))
+		}
+		env.OwnerId = OwnerIDUint
+
 	}
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
