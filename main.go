@@ -2,9 +2,12 @@ package main
 
 import (
 	"os/user"
+	"time"
 
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
@@ -22,6 +25,7 @@ var (
 func main() {
 	setUpPersistence()
 	loadKnownCharts()
+	setUpRootToken()
 	setUpCrypto()
 	usr, _ := user.Current()
 	kubeConfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
@@ -48,4 +52,19 @@ func setUpCrypto() {
 	VerifyAdminToken()
 	saltF := crypto.RandSalt{}
 	HashFunction = crypto.DefaultArgon2idHash(saltF)
+}
+
+func setUpRootToken() {
+	_, err := GetToken(1)
+	if _, ok := err.(catalystError.UnknownEntry); ok {
+		newRootToken := model.Token{
+			Description: "Root admin token",
+			CreatedAt:   time.Now(),
+			EncodedHash: "ignoreme",
+		}
+		saveErr := Repository.SaveModel(&newRootToken)
+		utils.HandleError(saveErr)
+	} else {
+		utils.HandleError(err)
+	}
 }
