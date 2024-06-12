@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os/user"
 	"time"
 
@@ -11,6 +12,10 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+)
+
+const (
+	AdminTokenDescription = "Admin token placeholder"
 )
 
 var (
@@ -25,7 +30,6 @@ var (
 func main() {
 	setUpPersistence()
 	loadKnownCharts()
-	setUpRootToken()
 	setUpCrypto()
 	usr, _ := user.Current()
 	kubeConfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
@@ -52,19 +56,27 @@ func setUpCrypto() {
 	VerifyAdminToken()
 	saltF := crypto.RandSalt{}
 	HashFunction = crypto.DefaultArgon2idHash(saltF)
+	setUpAdminToken()
 }
 
-func setUpRootToken() {
-	_, err := GetToken(1)
+func setUpAdminToken() {
+	token, err := GetToken(1)
 	if _, ok := err.(catalystError.UnknownEntry); ok {
-		newRootToken := model.Token{
-			Description: "Root admin token",
-			CreatedAt:   time.Now(),
-			EncodedHash: "ignoreme",
-		}
-		saveErr := Repository.SaveModel(&newRootToken)
-		utils.HandleError(saveErr)
-	} else {
+		encodedHash, err := HashFunction.EncodedHash(adminToken)
 		utils.HandleError(err)
+		newAdminToken := model.Token{
+			Description: AdminTokenDescription,
+			CreatedAt:   time.Now(),
+			EncodedHash: encodedHash,
+		}
+		saveErr := Repository.SaveModel(&newAdminToken)
+		utils.HandleError(saveErr)
+		if newAdminToken.Id != 1 {
+			utils.HandleError(errors.New("Token ID does not meet Admin Token requirements "))
+		}
+	} else {
+		if token.Description != AdminTokenDescription {
+			utils.HandleError(errors.New("Token Description does not match Admin Token description requirements "))
+		}
 	}
 }

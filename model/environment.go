@@ -21,8 +21,7 @@ type Environment struct {
 
 type BaseEnvironment struct {
 	ID          uint            `json:"id" gorm:"primarykey"`
-	Owner       Token           `gorm:"foreignkey:OwnerId"`
-	OwnerId     uint            `json:"ownerId"`
+	OwnerId     uint            `json:"ownerID" gorm:"foreignkey"`
 	Name        string          `json:"name" binding:"required" gorm:"uniqueIndex:name_deletedAt" gorm:"type:varchar(80)"`
 	ChartName   string          `json:"chartName" binding:"required,knownchart" gorm:"type:varchar(80)"`
 	Status      string          `json:"status" gorm:"type:varchar(20)"`

@@ -37,15 +37,16 @@ func setUpRouter() *gin.Engine {
 
 	api := router.Group("/api")
 	apiTokens := api.Group("/apiTokens")
+	environments := api.Group("/environments")
 	if !SkipAuth() {
 		apiTokens.Use(AdminAccess)
+		environments.Use(UserAccess)
 	}
 	// Endpoints below in same order as openapi.yaml
 
 	api.GET("/charts", getCharts)
 	api.GET("/charts/:name", getChart)
 
-	environments := api.Group("/environments")
 	environments.Use(UserAccess)
 	environments.GET("", getEnvs)
 	environments.POST("", createEnv)
@@ -106,15 +107,10 @@ func createEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	ownerId, _ := c.Get("ownerID")
-	if ownerId != nil {
-		OwnerIDUint, ok := ownerId.(uint)
-		if !ok {
-			handleError(c, fmt.Errorf("OwnerID must be an integer"))
-		}
-		env.OwnerId = OwnerIDUint
-
-	}
+	ownerID, _ := c.Get("ownerID")
+	ownerIDStr, _ := ownerID.(string)
+	ownerIDU64, _ := strconv.ParseUint(ownerIDStr, 10, 0)
+	env.OwnerId = uint(ownerIDU64)
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
 	} else {
