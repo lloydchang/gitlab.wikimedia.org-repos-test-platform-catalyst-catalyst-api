@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -107,10 +106,11 @@ func createEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	ownerID, _ := c.Get("ownerID")
-	ownerIDStr, _ := ownerID.(string)
-	ownerIDU64, _ := strconv.ParseUint(ownerIDStr, 10, 0)
-	env.OwnerId = uint(ownerIDU64)
+
+	if ownerID, ok := c.Get("ownerID"); ok {
+		ownerIDUint, _ := utils.ParseUint(ownerID.(string))
+		env.OwnerId = &ownerIDUint
+	}
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
 	} else {
@@ -231,11 +231,11 @@ func getToken(c *gin.Context) {
 }
 
 func parseIdParam(c *gin.Context) (uint, error) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, err := utils.ParseUint(c.Param("id"))
 	if err != nil {
 		return 0, catalystError.InvalidId{Err: err}
 	}
-	return uint(id), nil
+	return id, nil
 }
 
 func handleError(c *gin.Context, err error) {

@@ -20,7 +20,7 @@ var baseTokenFormat = `-\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$`
 
 // id-uuid (e.g. 3-550e8400-e29b-41d4-a716-446655440000)
 var userTokenFormat = regexp.MustCompile(`^\d+` + baseTokenFormat)
-var adminTokenFormat = regexp.MustCompile(`^1+` + baseTokenFormat)
+var adminTokenFormat = regexp.MustCompile(`^0+` + baseTokenFormat)
 var adminToken = os.Getenv("ADMIN_TOKEN")
 
 func VerifyAdminToken() {

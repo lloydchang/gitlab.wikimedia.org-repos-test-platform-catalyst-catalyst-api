@@ -1,21 +1,13 @@
 package main
 
 import (
-	"errors"
 	"os/user"
-	"time"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-)
-
-const (
-	AdminTokenDescription = "Admin token placeholder"
 )
 
 var (
@@ -56,27 +48,4 @@ func setUpCrypto() {
 	VerifyAdminToken()
 	saltF := crypto.RandSalt{}
 	HashFunction = crypto.DefaultArgon2idHash(saltF)
-	setUpAdminToken()
-}
-
-func setUpAdminToken() {
-	token, err := GetToken(1)
-	if _, ok := err.(catalystError.UnknownEntry); ok {
-		encodedHash, err := HashFunction.EncodedHash(adminToken)
-		utils.HandleError(err)
-		newAdminToken := model.Token{
-			Description: AdminTokenDescription,
-			CreatedAt:   time.Now(),
-			EncodedHash: encodedHash,
-		}
-		saveErr := Repository.SaveModel(&newAdminToken)
-		utils.HandleError(saveErr)
-		if newAdminToken.Id != 1 {
-			utils.HandleError(errors.New("Token ID does not meet Admin Token requirements "))
-		}
-	} else {
-		if token.Description != AdminTokenDescription {
-			utils.HandleError(errors.New("Token Description does not match Admin Token description requirements "))
-		}
-	}
 }
