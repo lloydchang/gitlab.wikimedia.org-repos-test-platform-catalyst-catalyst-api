@@ -1,8 +1,11 @@
-package main
+package service
 
 import (
 	"errors"
 	"fmt"
+
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
+
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
@@ -11,16 +14,43 @@ import (
 	"gorm.io/gorm"
 )
 
-func GetEnvironments() (*[]model.Environment, error) {
-	allEnvs, err := Repository.GetEnvs()
+type Catalyst struct {
+	repo  *persistence.Repository
+	helm  kubernetes.HelmClient
+	k8s   kubernetes.KubernetesClient
+	hash  crypto.Hash
+	chrts kubernetes.KnownCharts
+	svc   *EnvironmentService
+}
+
+func NewCatalyst(
+	repo *persistence.Repository,
+	helm kubernetes.HelmClient,
+	k8s kubernetes.KubernetesClient,
+	hash crypto.Hash,
+	chrts kubernetes.KnownCharts,
+	svc *EnvironmentService,
+) *Catalyst {
+	return &Catalyst{
+		repo:  repo,
+		helm:  helm,
+		k8s:   k8s,
+		hash:  hash,
+		chrts: chrts,
+		svc:   svc,
+	}
+}
+
+func (c *Catalyst) GetEnvironments() (*[]model.Environment, error) {
+	allEnvs, err := c.repo.GetEnvs()
 	if err != nil {
 		return nil, err
 	}
 	return allEnvs, nil
 }
 
-func GetEnvironment(id uint) (*model.Environment, error) {
-	env, err := Repository.GetEnv(id)
+func (c *Catalyst) GetEnvironment(id uint) (*model.Environment, error) {
+	env, err := c.repo.GetEnv(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			ue := catalystError.UnknownEntry{Err: fmt.Errorf("environment %d does not exist", id)}
@@ -35,20 +65,20 @@ func GetEnvironment(id uint) (*model.Environment, error) {
 	return env, nil
 }
 
-func GetCharts() []kubernetes.Chart {
-	return KnownCharts.Charts
+func (c *Catalyst) GetCharts() []kubernetes.Chart {
+	return c.chrts.Charts
 }
 
-func GetChart(chartName string) (*kubernetes.ChartDetails, error) {
-	chart := KnownCharts.ByName[chartName]
+func (c *Catalyst) GetChart(chartName string) (*kubernetes.ChartDetails, error) {
+	chart := c.chrts.ByName[chartName]
 	return chart.GetDetails()
 }
 
 // CreateEnvironmentAsync Function will deploy the environment to the target cluster, but will not wait to confirm that
 // creation was successful
-func CreateEnvironmentAsync(env *model.Environment) error {
+func (c *Catalyst) CreateEnvironmentAsync(env *model.Environment) error {
 	env.Status = model.EnvStarting
-	err := Repository.SaveModel(env)
+	err := c.repo.SaveModel(env)
 	if err != nil {
 		if persistence.IsDuplicateEntry(err) {
 			de := catalystError.DuplicateEntry{Err: fmt.Errorf("environment %s already exists", env.Name)}
@@ -61,33 +91,33 @@ func CreateEnvironmentAsync(env *model.Environment) error {
 	// At this point we have inserted the new env in the DB and `env.ID` has been populated. Which
 	// means `env.ReleaseName` can now be set
 	env.ReleaseName = fmt.Sprintf("%s-%d", env.Name, env.ID)
-	err = Repository.SaveModel(env)
+	err = c.repo.SaveModel(env)
 	if err != nil {
 		return err
 	}
 
-	err = HelmClient.DeployChart(env)
+	err = c.helm.DeployChart(env)
 	if err != nil {
-		return EnvService.MarkAsFailed(env, err)
+		return c.svc.MarkAsFailed(env, err)
 	}
 
-	go EnvService.UpdateDeploymentStatusFor(env)
+	go c.svc.UpdateDeploymentStatusFor(env)
 
 	return nil
 }
 
-func DeleteEnvironment(id uint) error {
-	env, err := GetEnvironment(id)
+func (c *Catalyst) DeleteEnvironment(id uint) error {
+	env, err := c.GetEnvironment(id)
 	if err != nil {
 		return err
 	}
 
-	err = Repository.SoftDeleteEnv(env)
+	err = c.repo.SoftDeleteEnv(env)
 	if err != nil {
 		return err
 	}
 
-	_, err = HelmClient.DeleteRelease(env.ReleaseName, true)
+	_, err = c.helm.DeleteRelease(env.ReleaseName, true)
 	if err != nil {
 		delErr := fmt.Errorf("failed to delete release %s for environment %s", env.ReleaseName, env.Name)
 		return errors.Join(delErr, err)
@@ -95,58 +125,58 @@ func DeleteEnvironment(id uint) error {
 	return nil
 }
 
-func GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
-	env, err := GetEnvironment(id)
+func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
+	env, err := c.GetEnvironment(id)
 	if err != nil {
 		return nil, err
 	}
 	var logs []kubernetes.PodLogs
-	logs, err = KubernetesClient.GetContainerLogs(env, logs)
+	logs, err = c.k8s.GetContainerLogs(env, logs)
 	if err != nil {
 		return nil, err
 	}
 	return logs, nil
 }
 
-func GetTokens() (*[]model.Token, error) {
+func (c *Catalyst) GetTokens() (*[]model.Token, error) {
 	var tokens []model.Token
-	err := Repository.Find(&tokens).Error
+	err := c.repo.Find(&tokens).Error
 	if err != nil {
 		return nil, err
 	}
 	return &tokens, nil
 }
 
-func CreateToken(token *model.Token) (string, error) {
+func (c *Catalyst) CreateToken(token *model.Token) (string, error) {
 	baseTokenValue, err := uuid.NewRandom()
 	if err != nil {
 		return "", err
 	}
 
 	// Persist first so the id is populated
-	err = Repository.SaveModel(token)
+	err = c.repo.SaveModel(token)
 	if err != nil {
 		return "", err
 	}
 
 	tokenValue := fmt.Sprintf("%d-%s", token.Id, baseTokenValue)
-	encodedHash, err := HashFunction.EncodedHash(tokenValue)
+	encodedHash, err := c.hash.EncodedHash(tokenValue)
 	if err != nil {
-		return "", Repository.DeleteDueToError(token, err)
+		return "", c.repo.DeleteDueToError(token, err)
 	}
 	token.EncodedHash = encodedHash
 
-	err = Repository.SaveModel(token)
+	err = c.repo.SaveModel(token)
 	if err != nil {
-		return "", Repository.DeleteDueToError(token, err)
+		return "", c.repo.DeleteDueToError(token, err)
 	}
 
 	return tokenValue, nil
 }
 
-func GetToken(id uint) (*model.Token, error) {
+func (c *Catalyst) GetToken(id uint) (*model.Token, error) {
 	token := &model.Token{}
-	err := Repository.Get(token, id)
+	err := c.repo.Get(token, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			ue := catalystError.UnknownEntry{Err: fmt.Errorf("token %d does not exist", id)}

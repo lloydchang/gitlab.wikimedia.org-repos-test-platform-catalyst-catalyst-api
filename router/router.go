@@ -1,4 +1,4 @@
-package main
+package router
 
 import (
 	"errors"
@@ -9,8 +9,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/auth"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
 )
@@ -23,13 +27,37 @@ type errorResponse struct {
 	Details    []string `json:"details"`
 }
 
-func RunRouter(address string) {
-	router := setUpRouter()
+type Router struct {
+	kchrts kubernetes.KnownCharts
+	hash   crypto.Hash
+	auth   *auth.Auth
+	envSvc *service.EnvironmentService
+	ct     *service.Catalyst
+}
+
+func NewRouter(
+	kchrts kubernetes.KnownCharts,
+	hash crypto.Hash,
+	auth *auth.Auth,
+	envSvc *service.EnvironmentService,
+	ct *service.Catalyst,
+) *Router {
+	return &Router{
+		kchrts: kchrts,
+		hash:   hash,
+		auth:   auth,
+		envSvc: envSvc,
+		ct:     ct,
+	}
+}
+
+func (r *Router) RunRouter(address string) {
+	router := r.setUpRouter()
 	err := router.Run(address)
 	utils.HandleError(err)
 }
 
-func setUpRouter() *gin.Engine {
+func (r *Router) setUpRouter() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.Default()
 	router.Use(addErrorsToResponse)
@@ -37,31 +65,160 @@ func setUpRouter() *gin.Engine {
 
 	api := router.Group("/api")
 	apiTokens := api.Group("/apiTokens")
-	if !SkipAuth() {
-		apiTokens.Use(AdminAccess)
+	if !r.auth.SkipAuth() {
+		apiTokens.Use(r.auth.AdminAccess)
 	}
 
 	// Endpoints below in same order as openapi.yaml
 
-	api.GET("/charts", getCharts)
-	api.GET("/charts/:name", getChart)
+	api.GET("/charts", r.getCharts)
+	api.GET("/charts/:name", r.getChart)
 
-	api.GET("/environments", getEnvs)
-	api.POST("/environments", createEnv)
-	api.GET("/environments/:id", getEnv)
-	api.DELETE("/environments/:id", delEnv)
-	api.GET("/environments/:id/logs", getEnvLogs)
+	api.GET("/environments", r.getEnvs)
+	api.POST("/environments", r.createEnv)
+	api.GET("/environments/:id", r.getEnv)
+	api.DELETE("/environments/:id", r.delEnv)
+	api.GET("/environments/:id/logs", r.getEnvLogs)
 
-	apiTokens.GET("", getTokens)
-	apiTokens.POST("", createToken)
-	apiTokens.GET("/:id", getToken)
+	apiTokens.GET("", r.getTokens)
+	apiTokens.POST("", r.createToken)
+	apiTokens.GET("/:id", r.getToken)
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
-		KnownCharts: KnownCharts,
-		EnvService:  EnvService,
+		KnownCharts: r.kchrts,
+		EnvService:  r.envSvc,
 	})
 
 	return router
+}
+
+func (r *Router) createEnv(c *gin.Context) {
+	var env model.Environment
+	if err := c.BindJSON(&env); err != nil {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
+	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
+		handleError(c, err)
+		return
+	}
+	if err := r.ct.CreateEnvironmentAsync(&env); err != nil {
+		handleError(c, err)
+	} else {
+		c.JSON(http.StatusAccepted, env)
+	}
+}
+
+func (r *Router) getEnv(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	env, err := r.ct.GetEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, env)
+}
+
+func (r *Router) delEnv(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	err = r.ct.DeleteEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, "Environment successfully deleted")
+}
+
+func (r *Router) getEnvs(c *gin.Context) {
+	envs, err := r.ct.GetEnvironments()
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, envs)
+}
+
+func (r *Router) getEnvLogs(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	logs, err := r.ct.GetEnvironmentLogs(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, logs)
+}
+
+func (r *Router) getCharts(c *gin.Context) {
+	c.JSON(http.StatusOK, r.ct.GetCharts())
+}
+
+func (r *Router) getChart(c *gin.Context) {
+	chartName := c.Param("name")
+	if !customValidator.ChartIsKnown(chartName) {
+		err := fmt.Errorf("unknown chart: %s", chartName)
+		_ = c.AbortWithError(http.StatusNotFound, err)
+		return
+	}
+
+	chartDetails, err := r.ct.GetChart(chartName)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, chartDetails)
+}
+
+func (r *Router) getTokens(c *gin.Context) {
+	tokens, err := r.ct.GetTokens()
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, tokens)
+}
+
+func (r *Router) createToken(c *gin.Context) {
+	var token model.Token
+	if err := c.BindJSON(&token); err != nil {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
+	if value, err := r.ct.CreateToken(&token); err != nil {
+		handleError(c, err)
+	} else {
+		tokenResponse := model.TokenCreationResponse{
+			Token: token,
+			Value: value,
+		}
+		c.JSON(http.StatusCreated, tokenResponse)
+	}
+}
+
+func (r *Router) getToken(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
+	token, err := r.ct.GetToken(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, token)
 }
 
 func addErrorsToResponse(c *gin.Context) {
@@ -93,135 +250,6 @@ func addErrorsToResponse(c *gin.Context) {
 
 		c.JSON(c.Writer.Status(), errorResponse)
 	}
-}
-
-func createEnv(c *gin.Context) {
-	var env model.Environment
-	if err := c.BindJSON(&env); err != nil {
-		c.AbortWithStatus(http.StatusBadRequest)
-		return
-	}
-	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
-		handleError(c, err)
-		return
-	}
-	if err := CreateEnvironmentAsync(&env); err != nil {
-		handleError(c, err)
-	} else {
-		c.JSON(http.StatusAccepted, env)
-	}
-}
-
-func getEnv(c *gin.Context) {
-	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	env, err := GetEnvironment(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, env)
-}
-
-func delEnv(c *gin.Context) {
-	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	err = DeleteEnvironment(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, "Environment successfully deleted")
-}
-
-func getEnvs(c *gin.Context) {
-	envs, err := GetEnvironments()
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, envs)
-}
-
-func getEnvLogs(c *gin.Context) {
-	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	logs, err := GetEnvironmentLogs(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, logs)
-}
-
-func getCharts(c *gin.Context) {
-	c.JSON(http.StatusOK, GetCharts())
-}
-
-func getChart(c *gin.Context) {
-	chartName := c.Param("name")
-	if !customValidator.ChartIsKnown(chartName) {
-		err := fmt.Errorf("unknown chart: %s", chartName)
-		_ = c.AbortWithError(http.StatusNotFound, err)
-		return
-	}
-
-	chartDetails, err := GetChart(chartName)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, chartDetails)
-}
-
-func getTokens(c *gin.Context) {
-	tokens, err := GetTokens()
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, tokens)
-}
-
-func createToken(c *gin.Context) {
-	var token model.Token
-	if err := c.BindJSON(&token); err != nil {
-		c.AbortWithStatus(http.StatusBadRequest)
-		return
-	}
-	if value, err := CreateToken(&token); err != nil {
-		handleError(c, err)
-	} else {
-		tokenResponse := model.TokenCreationResponse{
-			Token: token,
-			Value: value,
-		}
-		c.JSON(http.StatusCreated, tokenResponse)
-	}
-}
-
-func getToken(c *gin.Context) {
-	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-
-	token, err := GetToken(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, token)
 }
 
 func parseIdParam(c *gin.Context) (uint, error) {

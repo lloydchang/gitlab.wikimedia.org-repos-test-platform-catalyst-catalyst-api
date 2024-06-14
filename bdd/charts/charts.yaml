@@ -1,0 +1,9 @@
+charts:
+  - name: mediawiki
+    description: "mediawiki and extensions"
+    gitRepo: https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts
+    directory: mediawiki
+  - name: someChart
+    description: "a chart and then some"
+    gitRepo: https://gitlab.wikimedia.org/repos/qte/catalyst/nopes
+    directory:

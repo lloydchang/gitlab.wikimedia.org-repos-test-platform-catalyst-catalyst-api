@@ -43,7 +43,8 @@ type ChartDetails struct {
 }
 
 func (cc *KnownCharts) Load() error {
-	chCfg, err := os.ReadFile("charts.yaml")
+	chCfgPath := utils.GetEnv("CHARTS_CONFIG_LOCATION", "charts.yaml")
+	chCfg, err := os.ReadFile(chCfgPath)
 	if err != nil {
 		return err
 	}
@@ -84,8 +85,8 @@ func (chart *Chart) GetDetails() (*ChartDetails, error) {
 	return chartDetails, nil
 }
 
-//TODO: Right now this is called twice during a regular env creation workflow: once to lint values.yaml
-//and once to actually deploy the chart. Refactor to avoid the duplication
+// TODO: Right now this is called twice during a regular env creation workflow: once to lint
+// values.yaml and once to actually deploy the chart. Refactor to avoid the duplication
 func (chart *Chart) Download() (string, error) {
 	// Local charts are useful during development
 	useLocalCharts := utils.GetEnv("USE_LOCAL_CHARTS", "false")

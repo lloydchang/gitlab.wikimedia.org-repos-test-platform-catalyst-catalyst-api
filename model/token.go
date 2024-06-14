@@ -8,7 +8,7 @@ type TokenCreationResponse struct {
 }
 
 type Token struct {
-	Id          uint      `json:"id" gorm:"primary_key"`
+	Id          uint      `json:"id" gorm:"primaryKey"`
 	Description string    `json:"description" binding:"required"`
 	CreatedAt   time.Time `json:"createdAt"` // UTC
 	EncodedHash string    `json:"-" gorm:"type:varchar(120)"`
