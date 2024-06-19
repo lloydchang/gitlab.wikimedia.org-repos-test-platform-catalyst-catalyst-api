@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -35,27 +34,27 @@ func setUpRouter() *gin.Engine {
 	router.Use(addErrorsToResponse)
 	router.Any("/healthz", func(c *gin.Context) { c.Status(200) })
 
-	api := router.Group("/api")
-	apiTokens := api.Group("/apiTokens")
-	if !SkipAuth() {
-		apiTokens.Use(AdminAccess)
-	}
-
 	// Endpoints below in same order as openapi.yaml
-
+	api := router.Group("/api")
 	api.GET("/charts", getCharts)
 	api.GET("/charts/:name", getChart)
 
-	api.GET("/environments", getEnvs)
-	api.POST("/environments", createEnv)
-	api.GET("/environments/:id", getEnv)
-	api.DELETE("/environments/:id", delEnv)
-	api.GET("/environments/:id/logs", getEnvLogs)
+	environments := api.Group("/environments")
+	environments.GET("", getEnvs)
+	environments.POST("", createEnv)
+	environments.GET("/:id", getEnv)
+	environments.DELETE("/:id", delEnv)
+	environments.GET("/:id/logs", getEnvLogs)
 
+	apiTokens := api.Group("/apiTokens")
 	apiTokens.GET("", getTokens)
 	apiTokens.POST("", createToken)
 	apiTokens.GET("/:id", getToken)
 
+	if !SkipAuth() {
+		apiTokens.Use(AdminAccess)
+		environments.Use(UserAccess)
+	}
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
 		EnvService:  EnvService,
@@ -105,6 +104,10 @@ func createEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
+	if ownerID, ok := c.Get("ownerID"); ok {
+		ownerIDUint, _ := utils.ParseUint(ownerID)
+		env.OwnerId = &ownerIDUint
+	}
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
 	} else {
@@ -123,6 +126,11 @@ func getEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
+	hasAccess, err := verifyOwnership(c, env.OwnerId, id)
+	if !hasAccess {
+		_ = c.AbortWithError(http.StatusForbidden, err)
+		return
+	}
 	c.JSON(http.StatusOK, env)
 }
 
@@ -130,6 +138,16 @@ func delEnv(c *gin.Context) {
 	id, err := parseIdParam(c)
 	if err != nil {
 		handleError(c, err)
+		return
+	}
+	env, err := GetEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	hasAccess, err := verifyOwnership(c, env.OwnerId, id)
+	if !hasAccess {
+		_ = c.AbortWithError(http.StatusForbidden, err)
 		return
 	}
 	err = DeleteEnvironment(id)
@@ -141,7 +159,8 @@ func delEnv(c *gin.Context) {
 }
 
 func getEnvs(c *gin.Context) {
-	envs, err := GetEnvironments()
+	currToken, _ := c.Get("currentToken")
+	envs, err := GetEnvironmentsByOwner(currToken.(string))
 	if err != nil {
 		handleError(c, err)
 		return
@@ -153,6 +172,12 @@ func getEnvLogs(c *gin.Context) {
 	id, err := parseIdParam(c)
 	if err != nil {
 		handleError(c, err)
+		return
+	}
+	env, _ := GetEnvironment(id)
+	hasAccess, err := verifyOwnership(c, env.OwnerId, id)
+	if !hasAccess {
+		_ = c.AbortWithError(http.StatusForbidden, err)
 		return
 	}
 	logs, err := GetEnvironmentLogs(id)
@@ -225,11 +250,25 @@ func getToken(c *gin.Context) {
 }
 
 func parseIdParam(c *gin.Context) (uint, error) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	id, err := utils.ParseUint(c.Param("id"))
 	if err != nil {
 		return 0, catalystError.InvalidId{Err: err}
 	}
-	return uint(id), nil
+	return id, nil
+}
+
+func verifyOwnership(c *gin.Context, envOwnerID *uint, id uint) (bool, error) {
+	if currToken, ok := c.Get("currentToken"); ok {
+		if currToken != adminToken {
+			currUserID, _ := c.Get("ownerID")
+			currUserIDUint, _ := utils.ParseUint(currUserID)
+			if currUserIDUint != *envOwnerID {
+				err := fmt.Errorf("You do not have access to environment %d", id)
+				return false, err
+			}
+		}
+	}
+	return true, nil
 }
 
 func handleError(c *gin.Context, err error) {

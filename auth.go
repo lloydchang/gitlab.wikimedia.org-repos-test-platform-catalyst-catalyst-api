@@ -2,15 +2,17 @@ package main
 
 import (
 	"fmt"
-	"github.com/gin-gonic/gin"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"log"
 	"net/http"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/gin-gonic/gin"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
 const tokenPrefix = "ApiToken"
@@ -36,35 +38,59 @@ func SkipAuth() bool {
 	return skipAuth
 }
 
-func AdminAccess(c *gin.Context) {
+func tokenValidation(c *gin.Context) (string, []string, *model.Token) {
 	token, ok := extractToken(c)
 	if !ok {
 		handleNonValidToken(c)
-		return
+		return "", nil, nil
 	}
-
-	if token == adminToken {
-		return
-	}
-
 	tokenParts := strings.SplitN(token, "-", 2)
 	tokenId, _ := strconv.ParseUint(tokenParts[0], 10, 64)
 	tokenEntry, err := GetToken(uint(tokenId))
-	if err != nil {
+
+	if err != nil && tokenId != 0 {
 		if _, ok = err.(catalystError.UnknownEntry); ok {
 			handleNonValidToken(c)
 		} else {
 			log.Printf("%v", err)
 			c.AbortWithStatus(http.StatusInternalServerError)
 		}
+	}
+	return token, tokenParts, tokenEntry
+}
+
+func AdminAccess(c *gin.Context) {
+	token, _, tokenEntry := tokenValidation(c)
+
+	if token == adminToken {
 		return
 	}
 
-	if HashFunction.Match(token, tokenEntry.EncodedHash) {
-		err = fmt.Errorf("Admin access required")
-		_ = c.AbortWithError(http.StatusForbidden, err)
-	} else {
-		handleNonValidToken(c)
+	if tokenEntry != nil {
+		if HashFunction.Match(token, tokenEntry.EncodedHash) {
+			err := fmt.Errorf("Admin access required")
+			_ = c.AbortWithError(http.StatusForbidden, err)
+		} else {
+			handleNonValidToken(c)
+		}
+	}
+
+}
+
+func UserAccess(c *gin.Context) {
+	token, tokenParts, tokenEntry := tokenValidation(c)
+
+	if token == adminToken {
+		return
+	}
+
+	if tokenEntry != nil {
+		if HashFunction.Match(token, tokenEntry.EncodedHash) {
+			c.Set("ownerID", tokenParts[0])
+			return
+		} else {
+			handleNonValidToken(c)
+		}
 	}
 }
 
@@ -79,7 +105,7 @@ func extractToken(c *gin.Context) (string, bool) {
 	if !userTokenFormat.MatchString(reqToken) {
 		return "", false
 	}
-
+	c.Set("currentToken", reqToken)
 	return reqToken, true
 }
 

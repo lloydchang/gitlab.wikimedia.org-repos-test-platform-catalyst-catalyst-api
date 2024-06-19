@@ -3,6 +3,7 @@ package validation
 import (
 	"encoding/json"
 	"fmt"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 
 	"github.com/gin-gonic/gin/binding"

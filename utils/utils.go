@@ -3,6 +3,7 @@ package utils
 import (
 	"errors"
 	"os"
+	"strconv"
 )
 
 func GetEnv(key, def string) string {
@@ -21,4 +22,13 @@ func HandleError(err error) {
 	if err != nil {
 		panic(err)
 	}
+}
+
+func ParseUint(val any) (uint, error) {
+	valStr := val.(string)
+	val64, err := strconv.ParseUint(valStr, 10, 64)
+	if err != nil {
+		return 0, err
+	}
+	return uint(val64), nil
 }

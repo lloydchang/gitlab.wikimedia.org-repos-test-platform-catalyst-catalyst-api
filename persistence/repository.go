@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"errors"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gorm.io/gorm"
 )
@@ -85,4 +86,13 @@ func (rep *Repository) SoftDeleteEnv(env *model.Environment) error {
 		return res.Error
 	}
 	return nil
+}
+
+func (rep *Repository) GetEnvsByOwner(ownerid uint) (*[]model.Environment, error) {
+	var env []model.Environment
+	res := rep.Unscoped().Find(&env, "owner_id", ownerid)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	return &env, nil
 }
