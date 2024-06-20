@@ -11,17 +11,17 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
+const AdminId uint = 0
 const tokenPrefix = "ApiToken"
 
 var baseTokenFormat = `-\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$`
 
 // id-uuid (e.g. 3-550e8400-e29b-41d4-a716-446655440000)
 var userTokenFormat = regexp.MustCompile(`^\d+` + baseTokenFormat)
-var adminTokenFormat = regexp.MustCompile(`^0+` + baseTokenFormat)
+var adminTokenFormat = regexp.MustCompile(fmt.Sprintf(`^%d%s`, AdminId, baseTokenFormat))
 var adminToken = os.Getenv("ADMIN_TOKEN")
 
 func VerifyAdminToken() {
@@ -38,59 +38,52 @@ func SkipAuth() bool {
 	return skipAuth
 }
 
-func tokenValidation(c *gin.Context) (string, []string, *model.Token) {
+func AuthenticateAdmin(c *gin.Context) {
+	handleReqToken := func(_ uint) {
+		err := fmt.Errorf("Admin access required")
+		_ = c.AbortWithError(http.StatusForbidden, err)
+	}
+
+	authenticate(c, handleReqToken)
+}
+
+func AuthenticateUser(c *gin.Context) {
+	handleReqToken := func(reqTokenId uint) {
+		c.Set("token.id", reqTokenId)
+	}
+
+	authenticate(c, handleReqToken)
+}
+
+func authenticate(c *gin.Context, tokenHandler func(uint)) {
 	token, ok := extractToken(c)
 	if !ok {
 		handleNonValidToken(c)
-		return "", nil, nil
+		return
 	}
-	tokenParts := strings.SplitN(token, "-", 2)
-	tokenId, _ := strconv.ParseUint(tokenParts[0], 10, 64)
-	tokenEntry, err := GetToken(uint(tokenId))
 
-	if err != nil && tokenId != 0 {
+	if token == adminToken {
+		c.Set("token.id", AdminId)
+		return
+	}
+
+	tokenParts := strings.SplitN(token, "-", 2)
+	tokenId, _ := utils.ParseUint(tokenParts[0])
+	tokenEntry, err := GetToken(tokenId)
+	if err != nil {
 		if _, ok = err.(catalystError.UnknownEntry); ok {
 			handleNonValidToken(c)
 		} else {
 			log.Printf("%v", err)
 			c.AbortWithStatus(http.StatusInternalServerError)
 		}
-	}
-	return token, tokenParts, tokenEntry
-}
-
-func AdminAccess(c *gin.Context) {
-	token, _, tokenEntry := tokenValidation(c)
-
-	if token == adminToken {
 		return
 	}
 
-	if tokenEntry != nil {
-		if HashFunction.Match(token, tokenEntry.EncodedHash) {
-			err := fmt.Errorf("Admin access required")
-			_ = c.AbortWithError(http.StatusForbidden, err)
-		} else {
-			handleNonValidToken(c)
-		}
-	}
-
-}
-
-func UserAccess(c *gin.Context) {
-	token, tokenParts, tokenEntry := tokenValidation(c)
-
-	if token == adminToken {
-		return
-	}
-
-	if tokenEntry != nil {
-		if HashFunction.Match(token, tokenEntry.EncodedHash) {
-			c.Set("ownerID", tokenParts[0])
-			return
-		} else {
-			handleNonValidToken(c)
-		}
+	if HashFunction.Match(token, tokenEntry.EncodedHash) {
+		tokenHandler(tokenId)
+	} else {
+		handleNonValidToken(c)
 	}
 }
 
@@ -105,7 +98,6 @@ func extractToken(c *gin.Context) (string, bool) {
 	if !userTokenFormat.MatchString(reqToken) {
 		return "", false
 	}
-	c.Set("currentToken", reqToken)
 	return reqToken, true
 }
 

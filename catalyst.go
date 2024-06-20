@@ -3,22 +3,18 @@ package main
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gorm.io/gorm"
 )
 
-func GetEnvironmentsByOwner(currToken string) (*[]model.Environment, error) {
-	currentTokenIDStr := strings.SplitN(currToken, "-", 2)[0]
-	currentIDUint, _ := utils.ParseUint(currentTokenIDStr)
-	if currToken != adminToken {
-		allEnvs, err := Repository.GetEnvsByOwner(currentIDUint)
+func GetEnvironmentsByOwner(currTokenId uint) (*[]model.Environment, error) {
+	if currTokenId != AdminId {
+		allEnvs, err := Repository.GetEnvsByOwner(currTokenId)
 		if err != nil {
 			return nil, err
 		}

@@ -40,6 +40,10 @@ func setUpRouter() *gin.Engine {
 	api.GET("/charts/:name", getChart)
 
 	environments := api.Group("/environments")
+	if !SkipAuth() {
+		// Note that middleware needs to be added before the regular handlers or it won't work
+		environments.Use(AuthenticateUser)
+	}
 	environments.GET("", getEnvs)
 	environments.POST("", createEnv)
 	environments.GET("/:id", getEnv)
@@ -47,14 +51,14 @@ func setUpRouter() *gin.Engine {
 	environments.GET("/:id/logs", getEnvLogs)
 
 	apiTokens := api.Group("/apiTokens")
+	if !SkipAuth() {
+		// Note that middleware needs to be added before the regular handlers or it won't work
+		apiTokens.Use(AuthenticateAdmin)
+	}
 	apiTokens.GET("", getTokens)
 	apiTokens.POST("", createToken)
 	apiTokens.GET("/:id", getToken)
 
-	if !SkipAuth() {
-		apiTokens.Use(AdminAccess)
-		environments.Use(UserAccess)
-	}
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: KnownCharts,
 		EnvService:  EnvService,
@@ -104,10 +108,18 @@ func createEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	if ownerID, ok := c.Get("ownerID"); ok {
-		ownerIDUint, _ := utils.ParseUint(ownerID)
-		env.OwnerId = &ownerIDUint
+
+	if !SkipAuth() {
+		currTokenId, err := getAuthenticatedTokenId(c)
+		if err != nil {
+			handleError(c, err)
+			return
+		}
+		if currTokenId != AdminId {
+			env.OwnerId = &currTokenId
+		}
 	}
+
 	if err := CreateEnvironmentAsync(&env); err != nil {
 		handleError(c, err)
 	} else {
@@ -126,9 +138,9 @@ func getEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	hasAccess, err := verifyOwnership(c, env.OwnerId, id)
-	if !hasAccess {
-		_ = c.AbortWithError(http.StatusForbidden, err)
+	err = authorizeEnvAccess(c, env)
+	if err != nil {
+		handleError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, env)
@@ -145,9 +157,9 @@ func delEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	hasAccess, err := verifyOwnership(c, env.OwnerId, id)
-	if !hasAccess {
-		_ = c.AbortWithError(http.StatusForbidden, err)
+	err = authorizeEnvAccess(c, env)
+	if err != nil {
+		handleError(c, err)
 		return
 	}
 	err = DeleteEnvironment(id)
@@ -159,8 +171,12 @@ func delEnv(c *gin.Context) {
 }
 
 func getEnvs(c *gin.Context) {
-	currToken, _ := c.Get("currentToken")
-	envs, err := GetEnvironmentsByOwner(currToken.(string))
+	currTokenId, err := getAuthenticatedTokenId(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	envs, err := GetEnvironmentsByOwner(currTokenId)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -174,10 +190,14 @@ func getEnvLogs(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	env, _ := GetEnvironment(id)
-	hasAccess, err := verifyOwnership(c, env.OwnerId, id)
-	if !hasAccess {
-		_ = c.AbortWithError(http.StatusForbidden, err)
+	env, err := GetEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	err = authorizeEnvAccess(c, env)
+	if err != nil {
+		handleError(c, err)
 		return
 	}
 	logs, err := GetEnvironmentLogs(id)
@@ -257,18 +277,34 @@ func parseIdParam(c *gin.Context) (uint, error) {
 	return id, nil
 }
 
-func verifyOwnership(c *gin.Context, envOwnerID *uint, id uint) (bool, error) {
-	if currToken, ok := c.Get("currentToken"); ok {
-		if currToken != adminToken {
-			currUserID, _ := c.Get("ownerID")
-			currUserIDUint, _ := utils.ParseUint(currUserID)
-			if currUserIDUint != *envOwnerID {
-				err := fmt.Errorf("You do not have access to environment %d", id)
-				return false, err
-			}
+// TODO: Authorization should probably live somewhere else (I think it should probably be a
+// separate middleware)
+
+func authorizeEnvAccess(c *gin.Context, env *model.Environment) error {
+	if SkipAuth() {
+		return nil
+	}
+
+	currTokenId, err := getAuthenticatedTokenId(c)
+	if err != nil {
+		return err
+	}
+
+	if currTokenId == AdminId || (env.OwnerId != nil && currTokenId == *env.OwnerId) {
+		return nil
+	} else {
+		return catalystError.Unauthorized{
+			Err: fmt.Errorf("You do not have access to environment %d", env.ID),
 		}
 	}
-	return true, nil
+}
+
+func getAuthenticatedTokenId(c *gin.Context) (uint, error) {
+	if currTokenId, ok := c.Get("token.id"); !ok {
+		return 0, errors.New("No authentication happened but was required")
+	} else {
+		return currTokenId.(uint), nil
+	}
 }
 
 func handleError(c *gin.Context, err error) {
@@ -281,6 +317,8 @@ func handleError(c *gin.Context, err error) {
 		_ = c.AbortWithError(http.StatusNotFound, err)
 	} else if _, ok := err.(catalystError.InvalidRequestData); ok {
 		_ = c.AbortWithError(http.StatusUnprocessableEntity, err)
+	} else if _, ok := err.(catalystError.Unauthorized); ok {
+		_ = c.AbortWithError(http.StatusForbidden, err)
 	} else if _, ok := err.(catalystError.ClientError); ok {
 		_ = c.AbortWithError(http.StatusBadRequest, err)
 	} else {
