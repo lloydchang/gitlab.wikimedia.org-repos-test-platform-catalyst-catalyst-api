@@ -12,21 +12,27 @@ import (
 	"helm.sh/helm/v3/pkg/release"
 )
 
-type HelmClient struct {
+type HelmClient interface {
+	GetRelease(relName string, getResourceInfo bool) (*release.Release, error)
+	DeployChart(env *model.Environment) error
+	DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error)
+}
+
+type DefaultHelmClient struct {
 	settings     *cli.EnvSettings
 	actionConfig *action.Configuration
 	knownCharts  KnownCharts
 }
 
-func NewHelmClient(knownCharts KnownCharts, kubeconfig string) *HelmClient {
-	helmClient := new(HelmClient)
+func NewHelmClient(knownCharts KnownCharts, kubeconfig string) HelmClient {
+	helmClient := &DefaultHelmClient{}
 
 	helmClient.settings = cli.New()
 	helmClient.settings.KubeConfig = kubeconfig
 	//TODO: `default` is temporary
 	helmClient.settings.SetNamespace("default")
 
-	helmClient.actionConfig = new(action.Configuration)
+	helmClient.actionConfig = &action.Configuration{}
 	err := helmClient.actionConfig.Init(
 		helmClient.settings.RESTClientGetter(),
 		helmClient.settings.Namespace(),
@@ -41,7 +47,7 @@ func NewHelmClient(knownCharts KnownCharts, kubeconfig string) *HelmClient {
 	return helmClient
 }
 
-func (hc *HelmClient) GetRelease(relName string, getResourceInfo bool) (*release.Release, error) {
+func (hc *DefaultHelmClient) GetRelease(relName string, getResourceInfo bool) (*release.Release, error) {
 	statusClient := action.NewStatus(hc.actionConfig)
 	statusClient.ShowResources = getResourceInfo
 	rel, err := statusClient.Run(relName)
@@ -51,7 +57,7 @@ func (hc *HelmClient) GetRelease(relName string, getResourceInfo bool) (*release
 	return rel, nil
 }
 
-func (hc *HelmClient) DeployChart(env *model.Environment) error {
+func (hc *DefaultHelmClient) DeployChart(env *model.Environment) error {
 	chart := hc.knownCharts.ByName[env.ChartName]
 	chartPath, err := chart.Download()
 	if err != nil {
@@ -95,7 +101,7 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 	return nil
 }
 
-func (hc *HelmClient) DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error) {
+func (hc *DefaultHelmClient) DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error) {
 	_, err := hc.GetRelease(relName, true)
 	if err != nil {
 		return nil, err
@@ -109,7 +115,7 @@ func (hc *HelmClient) DeleteRelease(relName string, getResourceInfo bool) (*rele
 	return uninstallRel, nil
 }
 
-func (hc *HelmClient) releaseExists(relName string) bool {
+func (hc *DefaultHelmClient) releaseExists(relName string) bool {
 	_, err := hc.GetRelease(relName, false)
 	//TODO: Brittle, we should check the error
 	return err == nil

@@ -66,12 +66,21 @@ func (rep *Repository) GetEnv(id uint) (*model.Environment, error) {
 }
 
 func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
-	var env []model.Environment
-	res := rep.Not("status = ?", "deleted").Find(&env)
+	var envs []model.Environment
+	res := rep.Find(&envs)
 	if res.Error != nil {
 		return nil, res.Error
 	}
-	return &env, nil
+	return &envs, nil
+}
+
+func (rep *Repository) GetEnvsByOwner(ownerId uint) (*[]model.Environment, error) {
+	var envs []model.Environment
+	res := rep.Find(&envs, "owner_id", ownerId)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	return &envs, nil
 }
 
 // SoftDeleteEnv soft-delete when model has gorm.DeleteAt field
@@ -86,13 +95,4 @@ func (rep *Repository) SoftDeleteEnv(env *model.Environment) error {
 		return res.Error
 	}
 	return nil
-}
-
-func (rep *Repository) GetEnvsByOwner(ownerid uint) (*[]model.Environment, error) {
-	var env []model.Environment
-	res := rep.Unscoped().Find(&env, "owner_id", ownerid)
-	if res.Error != nil {
-		return nil, res.Error
-	}
-	return &env, nil
 }

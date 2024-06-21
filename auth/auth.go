@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"fmt"
@@ -11,6 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
 
@@ -22,40 +24,53 @@ var baseTokenFormat = `-\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$`
 // id-uuid (e.g. 3-550e8400-e29b-41d4-a716-446655440000)
 var userTokenFormat = regexp.MustCompile(`^\d+` + baseTokenFormat)
 var adminTokenFormat = regexp.MustCompile(fmt.Sprintf(`^%d%s`, AdminId, baseTokenFormat))
-var adminToken = os.Getenv("ADMIN_TOKEN")
+var adminToken string
 
-func VerifyAdminToken() {
-	if !SkipAuth() && !adminTokenFormat.MatchString(adminToken) {
+type Auth struct {
+	hash crypto.Hash
+	ct   *service.Catalyst
+}
+
+func NewAuth(hash crypto.Hash, ct *service.Catalyst) *Auth {
+	adminToken = os.Getenv("ADMIN_TOKEN")
+	return &Auth{
+		hash: hash,
+		ct:   ct,
+	}
+}
+
+func (a *Auth) VerifyAdminToken() {
+	if !a.SkipAuth() && !adminTokenFormat.MatchString(adminToken) {
 		panic(fmt.Sprintf(`"%s" is not a valid admin token`, adminToken))
 	}
 }
 
 // SkipAuth Useful for dev
-func SkipAuth() bool {
+func (a *Auth) SkipAuth() bool {
 	skipAuth, err := strconv.ParseBool(utils.GetEnv("SKIP_AUTH", "false"))
 	utils.HandleError(err)
 
 	return skipAuth
 }
 
-func AuthenticateAdmin(c *gin.Context) {
+func (a *Auth) AuthenticateAdmin(c *gin.Context) {
 	handleReqToken := func(_ uint) {
 		err := fmt.Errorf("Admin access required")
 		_ = c.AbortWithError(http.StatusForbidden, err)
 	}
 
-	authenticate(c, handleReqToken)
+	a.authenticate(c, handleReqToken)
 }
 
-func AuthenticateUser(c *gin.Context) {
+func (a *Auth) AuthenticateUser(c *gin.Context) {
 	handleReqToken := func(reqTokenId uint) {
 		c.Set("token.id", reqTokenId)
 	}
 
-	authenticate(c, handleReqToken)
+	a.authenticate(c, handleReqToken)
 }
 
-func authenticate(c *gin.Context, tokenHandler func(uint)) {
+func (a *Auth) authenticate(c *gin.Context, tokenHandler func(uint)) {
 	token, ok := extractToken(c)
 	if !ok {
 		handleNonValidToken(c)
@@ -69,7 +84,7 @@ func authenticate(c *gin.Context, tokenHandler func(uint)) {
 
 	tokenParts := strings.SplitN(token, "-", 2)
 	tokenId, _ := utils.ParseUint(tokenParts[0])
-	tokenEntry, err := GetToken(tokenId)
+	tokenEntry, err := a.ct.GetToken(tokenId)
 	if err != nil {
 		if _, ok = err.(catalystError.UnknownEntry); ok {
 			handleNonValidToken(c)
@@ -80,7 +95,7 @@ func authenticate(c *gin.Context, tokenHandler func(uint)) {
 		return
 	}
 
-	if HashFunction.Match(token, tokenEntry.EncodedHash) {
+	if a.hash.Match(token, tokenEntry.EncodedHash) {
 		tokenHandler(tokenId)
 	} else {
 		handleNonValidToken(c)

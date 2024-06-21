@@ -15,7 +15,11 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
-type KubernetesClient struct {
+type KubernetesClient interface {
+	GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error)
+}
+
+type DefaultKubernetesClient struct {
 	clientset *clientset.Clientset
 	namespace string
 }
@@ -35,8 +39,8 @@ type LogEntry struct {
 	Log       string `json:"log"`
 }
 
-func NewKubernetesClient(kubeconfig string) (client *KubernetesClient) {
-	client = &KubernetesClient{}
+func NewKubernetesClient(kubeconfig string) KubernetesClient {
+	client := &DefaultKubernetesClient{}
 	config, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
 	utils.HandleError(err)
 
@@ -47,7 +51,7 @@ func NewKubernetesClient(kubeconfig string) (client *KubernetesClient) {
 	return client
 }
 
-func (kc *KubernetesClient) GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error) {
+func (kc *DefaultKubernetesClient) GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error) {
 	pods, err := getPods(kc.clientset, kc.namespace)
 	if err != nil {
 		return nil, err

@@ -23,13 +23,21 @@ import (
 var deploymentTimeout, _ = strconv.Atoi(utils.GetEnv("DEPLOYMENT_TIMEOUT", "10"))
 
 type EnvironmentService struct {
-	repo        *persistence.Repository
-	hc          *kubernetes.HelmClient
-	knownCharts kubernetes.KnownCharts
+	repo   *persistence.Repository
+	hc     kubernetes.HelmClient
+	kchrts kubernetes.KnownCharts
 }
 
-func NewEnvironmentService(repo *persistence.Repository, hc *kubernetes.HelmClient, knownCharts kubernetes.KnownCharts) *EnvironmentService {
-	return &EnvironmentService{repo: repo, hc: hc, knownCharts: knownCharts}
+func NewEnvironmentService(
+	repo *persistence.Repository,
+	hc kubernetes.HelmClient,
+	kchrts kubernetes.KnownCharts,
+) *EnvironmentService {
+	return &EnvironmentService{
+		repo:   repo,
+		hc:     hc,
+		kchrts: kchrts,
+	}
 }
 
 func (es *EnvironmentService) MarkAsFailed(env *model.Environment, originalError error) error {
@@ -97,7 +105,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 }
 
 func (es *EnvironmentService) MergeUserAndChartValues(env *model.Environment) (model.Object, *chart.Chart, error) {
-	chart := es.knownCharts.ByName[env.ChartName]
+	chart := es.kchrts.ByName[env.ChartName]
 	chartPath, err := chart.Download()
 	if err != nil {
 		return model.Object{}, nil, err
