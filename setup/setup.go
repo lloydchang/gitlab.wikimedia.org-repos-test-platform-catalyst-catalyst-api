@@ -14,11 +14,12 @@ type Singletons struct {
 	Repository       *persistence.Repository
 	KnownCharts      kubernetes.KnownCharts
 	HashFunction     crypto.Hash
-	Auth             *auth.Auth
 	HelmClient       kubernetes.HelmClient
 	KubernetesClient kubernetes.KubernetesClient
 	EnvService       *service.EnvironmentService
 	Catalyst         *service.Catalyst
+	Auth             *auth.Auth
+	Access           *router.Access
 	Router           *router.Router
 }
 
@@ -50,10 +51,12 @@ func WireUpCatalyst(s *Singletons, bd BackendDependencies) {
 		s.EnvService,
 	)
 	setUpAuth(s)
+	s.Access = router.NewAccess(s.Catalyst)
 	s.Router = router.NewRouter(
 		s.KnownCharts,
 		s.HashFunction,
 		s.Auth,
+		s.Access,
 		s.EnvService,
 		s.Catalyst,
 	)
@@ -79,5 +82,5 @@ func setUpCrypto(s *Singletons) {
 
 func setUpAuth(s *Singletons) {
 	s.Auth = auth.NewAuth(s.HashFunction, s.Catalyst)
-	s.Auth.VerifyAdminToken()
+	auth.VerifyAdminToken()
 }

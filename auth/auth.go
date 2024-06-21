@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +14,8 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
+
+// TODO: it might make sense to merge authentication with the `router` package
 
 const AdminId uint = 0
 const tokenPrefix = "ApiToken"
@@ -39,18 +40,10 @@ func NewAuth(hash crypto.Hash, ct *service.Catalyst) *Auth {
 	}
 }
 
-func (a *Auth) VerifyAdminToken() {
-	if !a.SkipAuth() && !adminTokenFormat.MatchString(adminToken) {
+func VerifyAdminToken() {
+	if !adminTokenFormat.MatchString(adminToken) {
 		panic(fmt.Sprintf(`"%s" is not a valid admin token`, adminToken))
 	}
-}
-
-// SkipAuth Useful for dev
-func (a *Auth) SkipAuth() bool {
-	skipAuth, err := strconv.ParseBool(utils.GetEnv("SKIP_AUTH", "false"))
-	utils.HandleError(err)
-
-	return skipAuth
 }
 
 func (a *Auth) AuthenticateAdmin(c *gin.Context) {

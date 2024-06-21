@@ -6,9 +6,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/go-playground/validator/v10"
-
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/auth"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
@@ -30,6 +29,7 @@ type Router struct {
 	kchrts kubernetes.KnownCharts
 	hash   crypto.Hash
 	auth   *auth.Auth
+	access *Access
 	envSvc *service.EnvironmentService
 	ct     *service.Catalyst
 }
@@ -38,6 +38,7 @@ func NewRouter(
 	kchrts kubernetes.KnownCharts,
 	hash crypto.Hash,
 	auth *auth.Auth,
+	access *Access,
 	envSvc *service.EnvironmentService,
 	ct *service.Catalyst,
 ) *Router {
@@ -45,6 +46,7 @@ func NewRouter(
 		kchrts: kchrts,
 		hash:   hash,
 		auth:   auth,
+		access: access,
 		envSvc: envSvc,
 		ct:     ct,
 	}
@@ -68,21 +70,17 @@ func (r *Router) setUpRouter() *gin.Engine {
 	api.GET("/charts/:name", r.getChart)
 
 	environments := api.Group("/environments")
-	if !r.auth.SkipAuth() {
-		// Note that middleware needs to be added before the regular handlers or it won't work
-		environments.Use(r.auth.AuthenticateUser)
-	}
+	// Note that middleware needs to be added before the regular handlers or it won't work
+	environments.Use(r.auth.AuthenticateUser)
 	environments.GET("", r.getEnvs)
 	environments.POST("", r.createEnv)
-	environments.GET("/:id", r.getEnv)
-	environments.DELETE("/:id", r.delEnv)
-	environments.GET("/:id/logs", r.getEnvLogs)
+	environments.GET("/:id", r.access.AuthorizeEnvAccess, r.getEnv)
+	environments.DELETE("/:id", r.access.AuthorizeEnvAccess, r.delEnv)
+	environments.GET("/:id/logs", r.access.AuthorizeEnvAccess, r.getEnvLogs)
 
 	apiTokens := api.Group("/apiTokens")
-	if !r.auth.SkipAuth() {
-		// Note that middleware needs to be added before the regular handlers or it won't work
-		apiTokens.Use(r.auth.AuthenticateAdmin)
-	}
+	// Note that middleware needs to be added before the regular handlers or it won't work
+	apiTokens.Use(r.auth.AuthenticateAdmin)
 	apiTokens.GET("", r.getTokens)
 	apiTokens.POST("", r.createToken)
 	apiTokens.GET("/:id", r.getToken)
@@ -106,15 +104,13 @@ func (r *Router) createEnv(c *gin.Context) {
 		return
 	}
 
-	if !r.auth.SkipAuth() {
-		currTokenId, err := getAuthenticatedTokenId(c)
-		if err != nil {
-			handleError(c, err)
-			return
-		}
-		if *currTokenId != auth.AdminId {
-			env.OwnerId = currTokenId
-		}
+	currTokenId, err := GetAuthenticatedTokenId(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	if *currTokenId != auth.AdminId {
+		env.OwnerId = currTokenId
 	}
 
 	if err := r.ct.CreateEnvironmentAsync(&env); err != nil {
@@ -135,26 +131,11 @@ func (r *Router) getEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	err = r.authorizeEnvAccess(c, env)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
 	c.JSON(http.StatusOK, env)
 }
 
 func (r *Router) delEnv(c *gin.Context) {
 	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	env, err := r.ct.GetEnvironment(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	err = r.authorizeEnvAccess(c, env)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -168,7 +149,7 @@ func (r *Router) delEnv(c *gin.Context) {
 }
 
 func (r *Router) getEnvs(c *gin.Context) {
-	currTokenId, err := getAuthenticatedTokenId(c)
+	currTokenId, err := GetAuthenticatedTokenId(c)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -189,16 +170,6 @@ func (r *Router) getEnvs(c *gin.Context) {
 
 func (r *Router) getEnvLogs(c *gin.Context) {
 	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	env, err := r.ct.GetEnvironment(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-	err = r.authorizeEnvAccess(c, env)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -309,37 +280,6 @@ func parseIdParam(c *gin.Context) (uint, error) {
 		return 0, catalystError.InvalidId{Err: err}
 	}
 	return id, nil
-}
-
-// TODO: Authorization should probably live somewhere else (I think it should probably be a
-// separate middleware)
-
-func (r *Router) authorizeEnvAccess(c *gin.Context, env *model.Environment) error {
-	if r.auth.SkipAuth() {
-		return nil
-	}
-
-	currTokenId, err := getAuthenticatedTokenId(c)
-	if err != nil {
-		return err
-	}
-
-	if *currTokenId == auth.AdminId || (env.OwnerId != nil && *currTokenId == *env.OwnerId) {
-		return nil
-	} else {
-		return catalystError.Unauthorized{
-			Err: fmt.Errorf("You do not have access to environment %d", env.Id),
-		}
-	}
-}
-
-func getAuthenticatedTokenId(c *gin.Context) (*uint, error) {
-	if currTokenId, ok := c.Get("token.id"); !ok {
-		return nil, errors.New("No authentication happened but was required")
-	} else {
-		currTokenIdUint := currTokenId.(uint)
-		return &currTokenIdUint, nil
-	}
 }
 
 func handleError(c *gin.Context, err error) {
