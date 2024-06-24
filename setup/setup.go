@@ -1,11 +1,10 @@
 package setup
 
 import (
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/auth"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/router"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/rest"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
@@ -18,9 +17,9 @@ type Singletons struct {
 	KubernetesClient kubernetes.KubernetesClient
 	EnvService       *service.EnvironmentService
 	Catalyst         *service.Catalyst
-	Auth             *auth.Auth
-	Access           *router.Access
-	Router           *router.Router
+	Auth             *rest.Auth
+	Access           *rest.Access
+	Router           *rest.Router
 }
 
 type BackendDependencies struct {
@@ -51,8 +50,8 @@ func WireUpCatalyst(s *Singletons, bd BackendDependencies) {
 		s.EnvService,
 	)
 	setUpAuth(s)
-	s.Access = router.NewAccess(s.Catalyst)
-	s.Router = router.NewRouter(
+	s.Access = rest.NewAccess(s.Catalyst)
+	s.Router = rest.NewRouter(
 		s.KnownCharts,
 		s.HashFunction,
 		s.Auth,
@@ -81,6 +80,6 @@ func setUpCrypto(s *Singletons) {
 }
 
 func setUpAuth(s *Singletons) {
-	s.Auth = auth.NewAuth(s.HashFunction, s.Catalyst)
-	auth.VerifyAdminToken()
+	s.Auth = rest.NewAuth(s.HashFunction, s.Catalyst)
+	rest.VerifyAdminToken()
 }

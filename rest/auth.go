@@ -1,9 +1,8 @@
-package auth
+package rest
 
 import (
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"regexp"
 	"strings"
@@ -14,8 +13,6 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 )
-
-// TODO: it might make sense to merge authentication with the `router` package
 
 const AdminId uint = 0
 const tokenPrefix = "ApiToken"
@@ -46,10 +43,13 @@ func VerifyAdminToken() {
 	}
 }
 
+// TODO: Could make sense to move this to `access.go`
 func (a *Auth) AuthenticateAdmin(c *gin.Context) {
 	handleReqToken := func(_ uint) {
-		err := fmt.Errorf("Admin access required")
-		_ = c.AbortWithError(http.StatusForbidden, err)
+		err := catalystError.Unauthorized{
+			Err: fmt.Errorf("Admin access required"),
+		}
+		handleError(c, err)
 	}
 
 	a.authenticate(c, handleReqToken)
@@ -83,7 +83,7 @@ func (a *Auth) authenticate(c *gin.Context, tokenHandler func(uint)) {
 			handleNonValidToken(c)
 		} else {
 			log.Printf("%v", err)
-			c.AbortWithStatus(http.StatusInternalServerError)
+			handleError(c, err)
 		}
 		return
 	}
@@ -110,6 +110,8 @@ func extractToken(c *gin.Context) (string, bool) {
 }
 
 func handleNonValidToken(c *gin.Context) {
-	err := fmt.Errorf("Invalid or no ApiToken provided")
-	_ = c.AbortWithError(http.StatusUnauthorized, err)
+	err := catalystError.Unauthenticated{
+		Err: fmt.Errorf("Invalid or no ApiToken provided"),
+	}
+	handleError(c, err)
 }
