@@ -7,7 +7,7 @@ version: v4
 
 variants:
     prep:
-      base: docker.io/golang:1.22.2
+      base: docker.io/golang:1.22.4
       apt: { packages: [gcc, make] }
       runs:
         environment:

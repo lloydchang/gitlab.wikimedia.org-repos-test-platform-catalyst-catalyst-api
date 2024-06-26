@@ -1,6 +1,6 @@
 module gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api
 
-go 1.22.1
+go 1.22.4
 
 require (
 	github.com/codeclysm/extract/v3 v3.1.1
