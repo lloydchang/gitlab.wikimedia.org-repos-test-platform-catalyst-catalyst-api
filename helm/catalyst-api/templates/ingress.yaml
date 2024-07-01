@@ -1,7 +1,7 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: catalyst-api-ingress
+  name: catalyst-api
 spec:
   rules:
   - host: {{ .Values.ingress.hostname }}
@@ -11,7 +11,7 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: catalyst-api-service
+            name: catalyst-api
             port:
               number: 80
 

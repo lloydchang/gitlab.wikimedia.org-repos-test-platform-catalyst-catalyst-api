@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ .Release.Name }}-catalyst-claim
+  name: {{ .Release.Name }}-catalyst
   labels:
     app: catalyst-api
 spec:
