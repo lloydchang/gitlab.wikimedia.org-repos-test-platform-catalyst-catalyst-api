@@ -34,6 +34,7 @@ func WireUpCatalyst(s *Singletons, bd BackendDependencies) {
 	loadKnownCharts(s)
 	s.HelmClient = bd.Helm(s).(kubernetes.HelmClient)
 	s.KubernetesClient = bd.K8s(s).(kubernetes.KubernetesClient)
+	s.KubernetesClient.SetUpNamespace()
 	s.EnvService = service.NewEnvironmentService(
 		s.Repository,
 		s.HelmClient,

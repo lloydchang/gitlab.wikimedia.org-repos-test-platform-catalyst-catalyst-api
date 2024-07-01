@@ -29,8 +29,7 @@ func NewHelmClient(knownCharts KnownCharts, kubeconfig string) HelmClient {
 
 	helmClient.settings = cli.New()
 	helmClient.settings.KubeConfig = kubeconfig
-	//TODO: `default` is temporary
-	helmClient.settings.SetNamespace("default")
+	helmClient.settings.SetNamespace(namespace)
 
 	helmClient.actionConfig = &action.Configuration{}
 	err := helmClient.actionConfig.Init(

@@ -15,8 +15,11 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
+const namespace = "cat-env"
+
 type KubernetesClient interface {
 	GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error)
+	SetUpNamespace()
 }
 
 type DefaultKubernetesClient struct {
@@ -47,8 +50,19 @@ func NewKubernetesClient(kubeconfig string) KubernetesClient {
 	client.clientset, err = clientset.NewForConfig(config)
 	utils.HandleError(err)
 
-	client.namespace = "default"
+	client.namespace = namespace
 	return client
+}
+
+func (kc *DefaultKubernetesClient) SetUpNamespace() {
+	nsSpec := &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}
+	_, err := kc.clientset.CoreV1().Namespaces().Get(context.TODO(), namespace, metav1.GetOptions{})
+	if err != nil {
+		_, err = kc.clientset.CoreV1().Namespaces().Create(context.TODO(), nsSpec, metav1.CreateOptions{})
+		if err != nil {
+			utils.HandleError(err)
+		}
+	}
 }
 
 func (kc *DefaultKubernetesClient) GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error) {
