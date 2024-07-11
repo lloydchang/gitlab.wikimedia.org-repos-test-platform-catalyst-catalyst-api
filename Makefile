@@ -2,15 +2,30 @@
 SHELL := /bin/bash
 VERSION = $(shell cat VERSION)
 PACKAGE := gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api
+TEST_DB_PASS ?= supersecret
+TEST_DB_NAME ?= catalyst
+TEST_DB_PORT ?= 3306
 
 GO_LDFLAGS = \
   "-X '$(PACKAGE)/meta.Version=$(VERSION)'"
 
+db:
+	ROOT_PASS=$(TEST_DB_PASS) DB_NAME=$(TEST_DB_NAME) DB_PORT=$(TEST_DB_PORT) docker compose up -d db
+
+db-clean:
+	docker compose down -v db
+
 test:
 	go list -f '{{range .GoFiles}}{{printf "%s/%s\n" $$.Dir .}}{{end}}{{range .XTestGoFiles}}{{printf "%s/%s\n" $$.Dir .}}{{end}}' ./... | while read f; do gofmt -e -d "$$f"; done
+
+bdd: db
+	TEST_DB_USER=root TEST_DB_PASS=$(TEST_DB_PASS) TEST_DB_HOST=localhost TEST_DB_PORT=$(TEST_DB_PORT) TEST_DB_DATABASE=$(TEST_DB_NAME) \
+	go run github.com/onsi/ginkgo/v2/ginkgo -r --randomize-all --randomize-suites --fail-on-pending --fail-on-empty --keep-going
 
 download:
 	go mod download
 
 build:
 	go build -v -ldflags=$(GO_LDFLAGS)
+
+clean: db-clean
