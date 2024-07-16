@@ -13,8 +13,8 @@ import (
 	reflect "reflect"
 
 	kubernetes "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	model "gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	gomock "go.uber.org/mock/gomock"
+	v1 "k8s.io/api/core/v1"
 )
 
 // MockKubernetesClient is a mock of KubernetesClient interface.
@@ -40,19 +40,34 @@ func (m *MockKubernetesClient) EXPECT() *MockKubernetesClientMockRecorder {
 	return m.recorder
 }
 
-// GetContainerLogs mocks base method.
-func (m *MockKubernetesClient) GetContainerLogs(env *model.Environment, logs []kubernetes.PodLogs) ([]kubernetes.PodLogs, error) {
+// GetLogs mocks base method.
+func (m *MockKubernetesClient) GetLogs(pod *v1.Pod) ([]kubernetes.PodLogs, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetContainerLogs", env, logs)
+	ret := m.ctrl.Call(m, "GetLogs", pod)
 	ret0, _ := ret[0].([]kubernetes.PodLogs)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetContainerLogs indicates an expected call of GetContainerLogs.
-func (mr *MockKubernetesClientMockRecorder) GetContainerLogs(env, logs any) *gomock.Call {
+// GetLogs indicates an expected call of GetLogs.
+func (mr *MockKubernetesClientMockRecorder) GetLogs(pod any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContainerLogs", reflect.TypeOf((*MockKubernetesClient)(nil).GetContainerLogs), env, logs)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLogs", reflect.TypeOf((*MockKubernetesClient)(nil).GetLogs), pod)
+}
+
+// GetPods mocks base method.
+func (m *MockKubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPods", labelSelector)
+	ret0, _ := ret[0].(*v1.PodList)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPods indicates an expected call of GetPods.
+func (mr *MockKubernetesClientMockRecorder) GetPods(labelSelector any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPods", reflect.TypeOf((*MockKubernetesClient)(nil).GetPods), labelSelector)
 }
 
 // SetUpNamespace mocks base method.

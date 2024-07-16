@@ -137,11 +137,35 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 	if err != nil {
 		return nil, err
 	}
-	var logs []kubernetes.PodLogs
-	logs, err = c.k8s.GetContainerLogs(env, logs)
+
+	deployments, err := c.helm.GetDeployments(env.ReleaseName)
 	if err != nil {
 		return nil, err
 	}
+
+	var logs []kubernetes.PodLogs
+	for _, deployment := range deployments {
+		matchLabels := deployment.Get("spec").Get("selector").Get("matchLabels").ObjImpl
+		var podsLabelSelector string
+		for lk, lv := range matchLabels {
+			podsLabelSelector = lk + "=" + lv.(string)
+			break
+		}
+
+		pods, err := c.k8s.GetPods(podsLabelSelector)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, pod := range pods.Items {
+			pLogs, err := c.k8s.GetLogs(&pod)
+			if err != nil {
+				return nil, err
+			}
+			logs = append(logs, pLogs...)
+		}
+	}
+
 	return logs, nil
 }
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"strconv"
-	"strings"
 	"time"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
@@ -16,7 +15,6 @@ import (
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/release"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // In minutes
@@ -90,7 +88,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 
 			// Even if the Helm release is marked as "deployed", that doesn't mean the deployment
 			// succeeded. We verify the K8s deployments too
-			if allK8sDeploymentsAreAvailable(rel) {
+			if es.allK8sDeploymentsAreAvailable(rel.Name) {
 				env.Status = model.EnvRunning
 				err = es.repo.SaveModel(env)
 				if err != nil {
@@ -127,20 +125,18 @@ func (es *EnvironmentService) MergeUserAndChartValues(env *model.Environment) (m
 	return chartValues, chrt, nil
 }
 
-func allK8sDeploymentsAreAvailable(rel *release.Release) bool {
-	for resType, resources := range rel.Info.Resources {
-		if !strings.Contains(strings.ToLower(resType), "deployment") {
-			continue
-		}
-
-		for _, resource := range resources {
-			resDetails := resource.(runtime.Unstructured).UnstructuredContent()
-			resStatus := resDetails["status"].(map[string]any)
-			if resStatus["replicas"] != resStatus["availableReplicas"] {
-				return false
-			}
-		}
-		break
+func (es *EnvironmentService) allK8sDeploymentsAreAvailable(relName string) bool {
+	deployments, err := es.hc.GetDeployments(relName)
+	if err != nil {
+		return false
 	}
+
+	for _, deployment := range deployments {
+		status := deployment.Get("status").ObjImpl
+		if status["replicas"] != status["availableReplicas"] {
+			return false
+		}
+	}
+
 	return true
 }

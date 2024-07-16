@@ -1,8 +1,10 @@
 package kubernetes
 
 import (
+	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
@@ -10,10 +12,12 @@ import (
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/cli"
 	"helm.sh/helm/v3/pkg/release"
+	"k8s.io/apimachinery/pkg/runtime"
 )
 
 type HelmClient interface {
 	GetRelease(relName string, getResourceInfo bool) (*release.Release, error)
+	GetDeployments(relName string) ([]*model.Object, error)
 	DeployChart(env *model.Environment) error
 	DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error)
 }
@@ -54,6 +58,21 @@ func (hc *DefaultHelmClient) GetRelease(relName string, getResourceInfo bool) (*
 		return nil, err
 	}
 	return rel, nil
+}
+
+func (hc *DefaultHelmClient) GetDeployments(relName string) ([]*model.Object, error) {
+	var depObjects []*model.Object
+	deps, err := hc.getResources(relName, "deployment")
+	if err != nil {
+		return nil, err
+	}
+
+	for _, dep := range deps {
+		depObjects = append(depObjects, &model.Object{
+			ObjImpl: dep.(runtime.Unstructured).UnstructuredContent(),
+		})
+	}
+	return depObjects, nil
 }
 
 func (hc *DefaultHelmClient) DeployChart(env *model.Environment) error {
@@ -112,6 +131,22 @@ func (hc *DefaultHelmClient) DeleteRelease(relName string, getResourceInfo bool)
 		return nil, err
 	}
 	return uninstallRel, nil
+}
+
+func (hc *DefaultHelmClient) getResources(relName string, resourceType string) ([]runtime.Object, error) {
+	rel, err := hc.GetRelease(relName, true)
+	if err != nil {
+		return nil, err
+	}
+
+	for resType, resources := range rel.Info.Resources {
+		if !strings.Contains(strings.ToLower(resType), resourceType) {
+			continue
+		}
+		return resources, nil
+	}
+
+	return nil, fmt.Errorf(`no resources of type "%s" found`, resourceType)
 }
 
 func (hc *DefaultHelmClient) releaseExists(relName string) bool {

@@ -69,6 +69,21 @@ func (mr *MockHelmClientMockRecorder) DeployChart(env any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeployChart", reflect.TypeOf((*MockHelmClient)(nil).DeployChart), env)
 }
 
+// GetDeployments mocks base method.
+func (m *MockHelmClient) GetDeployments(relName string) ([]*model.Object, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeployments", relName)
+	ret0, _ := ret[0].([]*model.Object)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeployments indicates an expected call of GetDeployments.
+func (mr *MockHelmClientMockRecorder) GetDeployments(relName any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeployments", reflect.TypeOf((*MockHelmClient)(nil).GetDeployments), relName)
+}
+
 // GetRelease mocks base method.
 func (m *MockHelmClient) GetRelease(relName string, getResourceInfo bool) (*release.Release, error) {
 	m.ctrl.T.Helper()

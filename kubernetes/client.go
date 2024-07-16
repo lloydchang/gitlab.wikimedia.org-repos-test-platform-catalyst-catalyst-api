@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -18,8 +17,9 @@ import (
 const namespace = "cat-env"
 
 type KubernetesClient interface {
-	GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error)
 	SetUpNamespace()
+	GetPods(labelSelector string) (*v1.PodList, error)
+	GetLogs(pod *v1.Pod) ([]PodLogs, error)
 }
 
 type DefaultKubernetesClient struct {
@@ -65,47 +65,47 @@ func (kc *DefaultKubernetesClient) SetUpNamespace() {
 	}
 }
 
-func (kc *DefaultKubernetesClient) GetContainerLogs(env *model.Environment, logs []PodLogs) ([]PodLogs, error) {
-	pods, err := getPods(kc.clientset, kc.namespace)
-	if err != nil {
-		return nil, err
-	}
-	for _, pod := range pods.Items {
-		var readyContainers []string
-		for _, contStatuses := range pod.Status.ContainerStatuses {
-			if contStatuses.Ready {
-				readyContainers = append(readyContainers, contStatuses.Name)
-			}
-		}
-		if strings.Contains(pod.Name, env.ReleaseName) {
-			for _, container := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
-				if !slices.Contains(readyContainers, container.Name) {
-					continue
-				}
-				podLogs, err := kc.clientset.CoreV1().Pods(kc.namespace).GetLogs(pod.Name, &v1.PodLogOptions{Container: container.Name, Timestamps: true}).Stream(context.Background())
-				if err != nil {
-					return nil, err
-				}
-				defer podLogs.Close()
-				logs, err = formatPodlogs(podLogs, logs, pod, container)
-				if err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	return logs, nil
-}
-
-func getPods(client *clientset.Clientset, namespace string) (*v1.PodList, error) {
-	pods, err := client.CoreV1().Pods(namespace).List(context.TODO(), metav1.ListOptions{})
+func (kc *DefaultKubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
+	pods, err := kc.clientset.CoreV1().Pods(kc.namespace).List(context.TODO(), metav1.ListOptions{
+		LabelSelector: labelSelector,
+	})
 	if err != nil {
 		return nil, err
 	}
 	return pods, err
 }
 
-func formatPodlogs(podLogs io.ReadCloser, logs []PodLogs, pod v1.Pod, container v1.Container) ([]PodLogs, error) {
+func (kc *DefaultKubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
+	var logs []PodLogs
+	var readyContainers []string
+	for _, contStatuses := range pod.Status.ContainerStatuses {
+		if contStatuses.Ready {
+			readyContainers = append(readyContainers, contStatuses.Name)
+		}
+	}
+
+	for _, container := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
+		if !slices.Contains(readyContainers, container.Name) {
+			continue
+		}
+		podLogs, err :=
+			kc.clientset.CoreV1().Pods(kc.namespace).
+				GetLogs(pod.Name, &v1.PodLogOptions{Container: container.Name, Timestamps: true}).
+				Stream(context.Background())
+		if err != nil {
+			return nil, err
+		}
+		defer podLogs.Close()
+		logs, err = formatPodlogs(podLogs, logs, pod, &container)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return logs, nil
+}
+
+func formatPodlogs(podLogs io.ReadCloser, logs []PodLogs, pod *v1.Pod, container *v1.Container) ([]PodLogs, error) {
 	scanner := bufio.NewScanner(podLogs)
 	var containerLogs []LogEntry
 	for scanner.Scan() {
