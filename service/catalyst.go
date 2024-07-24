@@ -169,6 +169,24 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 	return logs, nil
 }
 
+func (c *Catalyst) StreamContainerLogs(id uint, appName string, containerName string, logChan chan kubernetes.PodContainerLogs, errChan chan error) {
+	env, err := c.GetEnvironment(id)
+	if err != nil {
+		errChan <- err
+		return
+	}
+	pod, err := c.k8s.GetPod(env.ReleaseName, appName)
+	if err != nil {
+		errChan <- err
+		return
+	}
+
+	err = c.k8s.StreamContainerLogs(pod, containerName, logChan)
+	if err != nil {
+		errChan <- err
+	}
+}
+
 func (c *Catalyst) GetTokens() (*[]model.Token, error) {
 	var tokens []model.Token
 	err := c.repo.Find(&tokens).Error

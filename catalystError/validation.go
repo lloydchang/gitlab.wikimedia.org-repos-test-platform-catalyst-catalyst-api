@@ -21,6 +21,18 @@ func (id InvalidId) Error() string {
 
 //
 
+type InvalidQueryParam struct {
+	Err error
+}
+
+func (u InvalidQueryParam) clientError() {}
+
+func (u InvalidQueryParam) Error() string {
+	return u.Err.Error()
+}
+
+//
+
 type InvalidChartSchema struct {
 	Err error
 }

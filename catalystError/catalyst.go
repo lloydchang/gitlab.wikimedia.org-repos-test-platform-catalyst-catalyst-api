@@ -37,3 +37,15 @@ func (nf UnknownEntry) clientError() {}
 func (nf UnknownEntry) Error() string {
 	return nf.Err.Error()
 }
+
+//
+
+type UnknownPod struct {
+	Err error
+}
+
+func (nf UnknownPod) clientError() {}
+
+func (nf UnknownPod) Error() string {
+	return nf.Err.Error()
+}

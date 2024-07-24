@@ -1,8 +1,10 @@
 package rest
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
@@ -15,6 +17,17 @@ func parseIdParam(c *gin.Context) (uint, error) {
 		return 0, catalystError.InvalidId{Err: err}
 	}
 	return id, nil
+}
+
+func parseStreamQueryParam(streamParam string) (string, string, error) {
+	appContainer := strings.Split(streamParam, "/")
+	if len(appContainer) != 2 || len(appContainer[0]) < 1 || len(appContainer[1]) < 1 {
+		return "", "", catalystError.InvalidQueryParam{
+			Err: fmt.Errorf("could not parse app name and container name from stream parameter '%s'", streamParam),
+		}
+	}
+
+	return appContainer[0], appContainer[1], nil
 }
 
 func handleError(c *gin.Context, err error) {
