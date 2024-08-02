@@ -60,9 +60,6 @@ func startUpCatalyst(runnerId int,
 		return helmClientMock
 	}
 	var kubernetesClientProvider setup.BackendDepProvider = func(_ *setup.Singletons) any {
-		//TODO: It would probably be simpler to move the code in SetUpNamespace to the factory method
-		// NewKubernetesClient and that way we can remove this mock configuration here
-		k8sClientMock.EXPECT().SetUpNamespace()
 		return k8sClientMock
 	}
 	setup.WireUpCatalyst(

@@ -85,18 +85,6 @@ func (mr *MockKubernetesClientMockRecorder) GetPods(labelSelector any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPods", reflect.TypeOf((*MockKubernetesClient)(nil).GetPods), labelSelector)
 }
 
-// SetUpNamespace mocks base method.
-func (m *MockKubernetesClient) SetUpNamespace() {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "SetUpNamespace")
-}
-
-// SetUpNamespace indicates an expected call of SetUpNamespace.
-func (mr *MockKubernetesClientMockRecorder) SetUpNamespace() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetUpNamespace", reflect.TypeOf((*MockKubernetesClient)(nil).SetUpNamespace))
-}
-
 // StreamContainerLogs mocks base method.
 func (m *MockKubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan kubernetes.PodContainerLogs) error {
 	m.ctrl.T.Helper()
