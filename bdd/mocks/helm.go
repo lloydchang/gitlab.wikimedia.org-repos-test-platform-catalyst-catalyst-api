@@ -41,18 +41,18 @@ func (m *MockHelmClient) EXPECT() *MockHelmClientMockRecorder {
 }
 
 // DeleteRelease mocks base method.
-func (m *MockHelmClient) DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error) {
+func (m *MockHelmClient) DeleteRelease(relName string) (*release.UninstallReleaseResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteRelease", relName, getResourceInfo)
+	ret := m.ctrl.Call(m, "DeleteRelease", relName)
 	ret0, _ := ret[0].(*release.UninstallReleaseResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // DeleteRelease indicates an expected call of DeleteRelease.
-func (mr *MockHelmClientMockRecorder) DeleteRelease(relName, getResourceInfo any) *gomock.Call {
+func (mr *MockHelmClientMockRecorder) DeleteRelease(relName any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRelease", reflect.TypeOf((*MockHelmClient)(nil).DeleteRelease), relName, getResourceInfo)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRelease", reflect.TypeOf((*MockHelmClient)(nil).DeleteRelease), relName)
 }
 
 // DeployChart mocks base method.

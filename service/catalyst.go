@@ -124,7 +124,7 @@ func (c *Catalyst) DeleteEnvironment(id uint) error {
 		return err
 	}
 
-	_, err = c.helm.DeleteRelease(env.ReleaseName, true)
+	_, err = c.helm.DeleteRelease(env.ReleaseName)
 	if err != nil {
 		delErr := fmt.Errorf("failed to delete release %s for environment %s", env.ReleaseName, env.Name)
 		return errors.Join(delErr, err)

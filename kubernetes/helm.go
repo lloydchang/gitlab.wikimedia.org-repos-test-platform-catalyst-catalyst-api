@@ -19,7 +19,7 @@ type HelmClient interface {
 	GetRelease(relName string, getResourceInfo bool) (*release.Release, error)
 	GetDeployments(relName string) ([]*model.Object, error)
 	DeployChart(env *model.Environment) error
-	DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error)
+	DeleteRelease(relName string) (*release.UninstallReleaseResponse, error)
 }
 
 type DefaultHelmClient struct {
@@ -119,7 +119,7 @@ func (hc *DefaultHelmClient) DeployChart(env *model.Environment) error {
 	return nil
 }
 
-func (hc *DefaultHelmClient) DeleteRelease(relName string, getResourceInfo bool) (*release.UninstallReleaseResponse, error) {
+func (hc *DefaultHelmClient) DeleteRelease(relName string) (*release.UninstallReleaseResponse, error) {
 	_, err := hc.GetRelease(relName, true)
 	if err != nil {
 		return nil, err

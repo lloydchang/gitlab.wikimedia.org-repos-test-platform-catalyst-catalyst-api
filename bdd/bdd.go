@@ -6,6 +6,8 @@ import (
 	"os"
 	"time"
 
+	"go.uber.org/mock/gomock"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/bdd/mocks"
@@ -16,6 +18,14 @@ import (
 const dbTimeout = time.Second * 15
 const adminToken = "0-550e8400-e29b-41d4-a716-446655440000"
 const defaultChartLocation = "../../charts.yaml"
+
+func DefaultSuiteSetup(mc *gomock.Controller) {
+	GinkgoHelper()
+
+	mocks.HelmClientMock = mocks.NewMockHelmClient(mc)
+	mocks.K8sClientMock = mocks.NewMockKubernetesClient(mc)
+	StartUpApi(GinkgoParallelProcess(), mocks.HelmClientMock, mocks.K8sClientMock, func() {})
+}
 
 func StartUpApi(
 	runnerId int,
@@ -30,6 +40,11 @@ func StartUpApi(
 	// The DB needs to be provided externally
 	waitForDB()
 	startUpCatalyst(runnerId, helmClientMock, k8sClientMock)
+	setUpRestClients(runnerId)
+}
+
+func GetApiPort(runnerId int) int {
+	return 8080 + runnerId
 }
 
 func setUpEnv() {
@@ -70,8 +85,7 @@ func startUpCatalyst(runnerId int,
 		},
 	)
 
-	apiPort := 8080 + runnerId
-	baseApiUrl = fmt.Sprintf("http://localhost:%d/api", apiPort)
+	apiPort := GetApiPort(runnerId)
 	go s.Router.RunRouter(fmt.Sprintf("0.0.0.0:%d", apiPort))
 
 	// Wait for Catalyst to come online

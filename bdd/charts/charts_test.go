@@ -20,24 +20,21 @@ func TestCharts(t *testing.T) {
 	RunSpecs(t, "Charts Suite")
 }
 
-var helmClientMock *mocks.MockHelmClient
-var k8sClientMock *mocks.MockKubernetesClient
-
 var _ = BeforeSuite(func() {
-	helmClientMock = mocks.NewMockHelmClient(mc)
-	k8sClientMock = mocks.NewMockKubernetesClient(mc)
-	bdd.StartUpApi(GinkgoParallelProcess(), helmClientMock, k8sClientMock, func() {
+	mocks.HelmClientMock = mocks.NewMockHelmClient(mc)
+	mocks.K8sClientMock = mocks.NewMockKubernetesClient(mc)
+	bdd.StartUpApi(GinkgoParallelProcess(), mocks.HelmClientMock, mocks.K8sClientMock, func() {
 		os.Setenv("CHARTS_CONFIG_LOCATION", "charts.yaml")
 	})
 })
 
-var _ = Describe("Testing charts", Label("Charts"), func() {
+var _ = Describe("Testing charts with no auth", Label("Charts"), func() {
 	Context(`catalyst API is aware of charts at "bdd/charts/charts.yaml"`, func() {
 		var res *http.Response
 		var err error
-		When("we retrieve all charts", func() {
+		Describe("we retrieve all charts", func() {
 			BeforeEach(func() {
-				res, err = bdd.Get("/charts")
+				res, err = bdd.Clients[bdd.NoAuth].Get("/charts")
 				Expect(err).ShouldNot(HaveOccurred())
 			})
 			It(`should return charts in "bdd/charts/charts.yaml"`, func() {
@@ -61,9 +58,9 @@ var _ = Describe("Testing charts", Label("Charts"), func() {
 			})
 		})
 
-		When("we retrieve a known chart", func() {
+		Describe("we retrieve a known chart", func() {
 			BeforeEach(func() {
-				res, err = bdd.Get("/charts/mediawiki")
+				res, err = bdd.Clients[bdd.NoAuth].Get("/charts/mediawiki")
 				Expect(err).ShouldNot(HaveOccurred())
 			})
 			It("should have returned the chart and its default values", func() {
@@ -88,9 +85,9 @@ var _ = Describe("Testing charts", Label("Charts"), func() {
 			})
 		})
 
-		When("we retrieve an unknown chart", func() {
+		Describe("we retrieve an unknown chart", func() {
 			BeforeEach(func() {
-				res, err = bdd.Get("/charts/inconnu")
+				res, err = bdd.Clients[bdd.NoAuth].Get("/charts/inconnu")
 				Expect(err).ShouldNot(HaveOccurred())
 			})
 			It("should return a descriptive error message", func() {
