@@ -169,21 +169,55 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 	return logs, nil
 }
 
-func (c *Catalyst) StreamContainerLogs(id uint, appName string, containerName string, logChan chan kubernetes.PodContainerLogs, errChan chan error) {
+func (c *Catalyst) StreamContainerLogs(
+	id uint,
+	containers [][]string,
+	notifyError func(error),
+	notifyEvent func(kubernetes.PodContainerLogs),
+) {
+	logsTerminated := 0
+	errChan := make(chan error)
+	logChan := make(chan kubernetes.PodContainerLogs)
+	termChan := make(chan int)
+
 	env, err := c.GetEnvironment(id)
 	if err != nil {
-		errChan <- err
-		return
-	}
-	pod, err := c.k8s.GetPod(env.ReleaseName, appName)
-	if err != nil {
-		errChan <- err
+		notifyError(err)
 		return
 	}
 
-	err = c.k8s.StreamContainerLogs(pod, containerName, logChan)
-	if err != nil {
-		errChan <- err
+	for _, container := range containers {
+		pod, err := c.k8s.GetPod(env.ReleaseName, container[0])
+		if err != nil {
+			notifyError(err)
+			return
+		}
+
+		go func() {
+			err = c.k8s.StreamContainerLogs(pod, container[1], logChan)
+			if err != nil {
+				errChan <- err
+			}
+			logsTerminated++
+			termChan <- logsTerminated
+		}()
+	}
+
+	for {
+		select {
+		case err := <-errChan:
+			notifyError(err)
+			return
+		case msg, ok := <-logChan:
+			notifyEvent(msg)
+			if !ok {
+				return
+			}
+		case terminated := <-termChan:
+			if terminated == len(containers) {
+				return
+			}
+		}
 	}
 }
 

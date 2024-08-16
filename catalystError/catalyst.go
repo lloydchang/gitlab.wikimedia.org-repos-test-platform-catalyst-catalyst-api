@@ -49,3 +49,13 @@ func (nf UnknownPod) clientError() {}
 func (nf UnknownPod) Error() string {
 	return nf.Err.Error()
 }
+
+type PodInitializing struct {
+	Err error
+}
+
+func (pi PodInitializing) serverError() {}
+
+func (pi PodInitializing) Error() string {
+	return pi.Err.Error()
+}

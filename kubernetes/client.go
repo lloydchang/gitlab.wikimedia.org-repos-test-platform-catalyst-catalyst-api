@@ -4,15 +4,16 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
+	"slices"
+	"strings"
+
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-	"io"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clientset "k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
-	"slices"
-	"strings"
 )
 
 const namespace = "cat-env"
@@ -87,7 +88,11 @@ func (kc *DefaultKubernetesClient) PodLogStream(pod *v1.Pod, containerName strin
 func (kc *DefaultKubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
 	stream, err := kc.PodLogStream(pod, containerName, true)
 	if err != nil {
-		return err
+		if strings.Contains(err.Error(), "PodInitializing") {
+			return catalystError.PodInitializing{Err: err}
+		} else {
+			return err
+		}
 	}
 	defer stream.Close()
 
@@ -134,7 +139,7 @@ func (kc *DefaultKubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
 	var logs []PodLogs
 	var err error
 	var readyContainers []string
-	for _, contStatuses := range pod.Status.ContainerStatuses {
+	for _, contStatuses := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
 		if contStatuses.Ready {
 			readyContainers = append(readyContainers, contStatuses.Name)
 		}

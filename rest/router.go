@@ -3,6 +3,9 @@ package rest
 import (
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
@@ -11,8 +14,6 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
-	"io"
-	"net/http"
 )
 
 var customValidator *validation.CustomValidations
@@ -166,40 +167,28 @@ func (r *Router) getEnvs(c *gin.Context) {
 }
 
 func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
-	var streamTerminated int
-	logChan := make(chan kubernetes.PodContainerLogs)
-	streamTerminatedChan := make(chan int)
-	errChan := make(chan error)
-
+	var containers [][]string
 	for _, streamParam := range streamParams {
 		appName, containerName, err := parseStreamQueryParam(streamParam)
 		if err != nil {
 			handleError(c, err)
 			return
 		}
-		go func() {
-			r.ct.StreamContainerLogs(id, appName, containerName, logChan, errChan)
-			streamTerminated++
-			streamTerminatedChan <- streamTerminated
-		}()
+		containers = append(containers, []string{appName, containerName})
 	}
-
 	c.Stream(func(w io.Writer) bool {
-		select {
-		case err := <-errChan:
-			handleError(c, err)
-			return false
-		case msg, ok := <-logChan:
-			c.SSEvent("containerLogs", msg)
-			if !ok {
-				return false
-			}
-		case numStreamsTerminated := <-streamTerminatedChan:
-			if numStreamsTerminated == len(streamParams) {
-				return false
-			}
-		}
-		return true
+		r.ct.StreamContainerLogs(
+			id,
+			containers,
+			func(err error) {
+				handleError(c, err)
+			},
+			func(logs kubernetes.PodContainerLogs) {
+				c.SSEvent("containerLogs", logs)
+				c.Writer.Flush()
+			},
+		)
+		return false
 	})
 }
 
