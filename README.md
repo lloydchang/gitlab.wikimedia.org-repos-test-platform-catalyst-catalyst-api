@@ -17,6 +17,12 @@ https://gitlab.wikimedia.org/repos/qte/catalyst
 
 *Note: Port-forwarding will need to be re-ran after each machine restart.* 
 
+## Catalyst design diagram
+
+The following diagram shows the three layers Catalyst is structured around:
+
+![alt arch](docs/Catalyst.png "Catalyst")
+
 ## BDD tests
 
 The `bdd` directory contains suites of functional BDD tests. These tests run against Catalyst's
