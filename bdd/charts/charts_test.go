@@ -8,7 +8,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/bdd"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/bdd/mocks"
 	"go.uber.org/mock/gomock"
 )
 
@@ -16,14 +15,11 @@ var mc *gomock.Controller
 
 func TestCharts(t *testing.T) {
 	RegisterFailHandler(Fail)
-	mc = gomock.NewController(t)
 	RunSpecs(t, "Charts Suite")
 }
 
 var _ = BeforeSuite(func() {
-	mocks.HelmClientMock = mocks.NewMockHelmClient(mc)
-	mocks.K8sClientMock = mocks.NewMockKubernetesClient(mc)
-	bdd.StartUpApi(GinkgoParallelProcess(), mocks.HelmClientMock, mocks.K8sClientMock, func() {
+	bdd.StartUpApi(GinkgoParallelProcess(), nil, nil, func() {
 		os.Setenv("CHARTS_CONFIG_LOCATION", "charts.yaml")
 	})
 })

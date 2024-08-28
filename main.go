@@ -15,10 +15,10 @@ func main() {
 	usr, _ := user.Current()
 	kubeConfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
 	var helmClientProvider setup.BackendDepProvider = func(s *setup.Singletons) any {
-		return kubernetes.NewHelmClient(s.KnownCharts, kubeConfig)
+		return kubernetes.NewHelmClient(kubernetes.NewHelmWrapper(kubeConfig), s.KnownCharts)
 	}
 	var kubernetesClientProvider setup.BackendDepProvider = func(_ *setup.Singletons) any {
-		return kubernetes.NewKubernetesClient(kubeConfig)
+		return kubernetes.NewKubernetesClient(kubernetes.NewKubeWrapper(kubeConfig))
 	}
 
 	setup.WireUpCatalyst(

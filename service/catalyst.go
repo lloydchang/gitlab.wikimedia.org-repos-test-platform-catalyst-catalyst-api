@@ -15,8 +15,8 @@ import (
 
 type Catalyst struct {
 	repo  *persistence.Repository
-	helm  kubernetes.HelmClient
-	k8s   kubernetes.KubernetesClient
+	helm  *kubernetes.HelmClient
+	k8s   *kubernetes.KubernetesClient
 	hash  crypto.Hash
 	chrts kubernetes.KnownCharts
 	svc   *EnvironmentService
@@ -24,8 +24,8 @@ type Catalyst struct {
 
 func NewCatalyst(
 	repo *persistence.Repository,
-	helm kubernetes.HelmClient,
-	k8s kubernetes.KubernetesClient,
+	helm *kubernetes.HelmClient,
+	k8s *kubernetes.KubernetesClient,
 	hash crypto.Hash,
 	chrts kubernetes.KnownCharts,
 	svc *EnvironmentService,

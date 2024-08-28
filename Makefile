@@ -37,7 +37,7 @@ build:
 	go build -v -ldflags=$(GO_LDFLAGS)
 
 mocks:
-	go run go.uber.org/mock/mockgen -source=kubernetes/client.go -destination=bdd/mocks/k8s.go -package=mocks
-	go run go.uber.org/mock/mockgen -source=kubernetes/helm.go -destination=bdd/mocks/helm.go -package=mocks
+	go run go.uber.org/mock/mockgen -source=kubernetes/kubeWrapper.go -destination=bdd/mocks/kube.go -package=mocks
+	go run go.uber.org/mock/mockgen -source=kubernetes/helmWrapper.go -destination=bdd/mocks/helm.go -package=mocks
 
 clean: db-clean

@@ -1,18 +1,22 @@
 package envs
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-	"helm.sh/helm/v3/pkg/release"
-	time2 "helm.sh/helm/v3/pkg/time"
 	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+
+	"helm.sh/helm/v3/pkg/chart"
+	"helm.sh/helm/v3/pkg/release"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -92,7 +96,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 
 				It("GET /environments/:id", func() {
 					By("should return the correct details for the environment")
-					res, err := rc.Get(fmt.Sprintf("/environments/%d", envId))
+					res, err = rc.Get(fmt.Sprintf("/environments/%d", envId))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusOK))
 
@@ -135,17 +139,17 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id/logs", func() {
+					By("should return the expected pod logs")
 					mockPodLogs(envName)
 
-					By("should return the expected pod logs")
-					res, err := rc.Get(fmt.Sprintf("/environments/%d/logs", envId))
+					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", envId))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusOK))
 
 					var rlogs []map[string]any
 					bdd.ExtractBody(res, &rlogs)
 					Expect(len(rlogs)).To(BeNumerically("==", 1))
-					Expect(rlogs[0]).To(HaveKeyWithValue("pod", "logsRes"))
+					Expect(rlogs[0]).To(HaveKeyWithValue("pod", "logsPod"))
 
 					By("unauthenticated calls should be rejected")
 					res, err = rcNoAuth.Get(fmt.Sprintf("/environments/%d/logs", envId))
@@ -155,6 +159,8 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 					By("access rights should be correct")
 					switch client {
 					case bdd.User:
+						mockPodLogs(envName)
+
 						rcAdmin := bdd.Clients[bdd.Admin]
 						res, err = rcAdmin.Get(fmt.Sprintf("/environments/%d/logs", envId))
 						Expect(err).ShouldNot(HaveOccurred())
@@ -179,7 +185,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 						By("user should see only their own environments")
 						res = createEnvironment(bdd.Clients[bdd.Admin], "BDD-Env-"+uniqueId())
 
-						res, err := rc.Get("/environments")
+						res, err = rc.Get("/environments")
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(res).To(HaveHTTPStatus(http.StatusOK))
 
@@ -201,7 +207,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 						bdd.ExtractBody(res, &env)
 						envUserId := int(env["id"].(float64))
 
-						res, err := rc.Get("/environments")
+						res, err = rc.Get("/environments")
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(res).To(HaveHTTPStatus(http.StatusOK))
 
@@ -227,11 +233,10 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 				})
 
 				It("DELETE /environments/:id", func() {
-					mocks.HelmClientMock.EXPECT().DeleteRelease(envReleaseMatcher(envName)).
-						Return(nil, nil)
-
 					By("should delete the environment")
-					res, err := rc.Delete(fmt.Sprintf("/environments/%d", envId))
+					mockEnvDeletion(envName)
+
+					res, err = rc.Delete(fmt.Sprintf("/environments/%d", envId))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusOK))
 
@@ -252,8 +257,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 						bdd.ExtractBody(res, &env)
 						envId := int(env["id"].(float64))
 
-						mocks.HelmClientMock.EXPECT().DeleteRelease(envReleaseMatcher(envName)).
-							Return(nil, nil)
+						mockEnvDeletion(envName)
 
 						rcAdmin := bdd.Clients[bdd.Admin]
 						res, err = rcAdmin.Delete(fmt.Sprintf("/environments/%d", envId))
@@ -298,85 +302,143 @@ func createEnvironment(rc *bdd.RestClient, envName string) *http.Response {
 	return res
 }
 
+//////////////////
+// In the various mocking functions below, note that besides returning the values expected by the
+// production code, the recorded calls also ensure mocks are called with expected parameters
+//////////////////
+
 func mockEnvCreation(envName string) {
-	// In the future we can add some adapter code to inject gomega matchers as custom gomock matchers
-	mocks.HelmClientMock.EXPECT().DeployChart(gomock.Cond(func(arg any) bool {
-		if env, ok := arg.(*model.Environment); ok {
-			return env.Name == envName
-		} else {
-			return false
-		}
-	}))
+	//In the future we can add some adapter code to inject gomega matchers as custom gomock matchers
+	mocks.HelmWrapperMock.EXPECT().GetRelease(
+		envReleaseMatcher(envName),
+		gomock.Any(),
+	).Return(nil, errors.New("rel does not exist"))
 
-	mocks.HelmClientMock.EXPECT().GetRelease(envReleaseMatcher(envName), true).
-		DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
-			return &release.Release{
-					Name: relName,
-					Info: &release.Info{
-						FirstDeployed: time2.Time{},
-						LastDeployed:  time2.Time{},
-						Deleted:       time2.Time{},
-						Description:   "",
-						Status:        release.StatusDeployed,
-						Notes:         "",
-						Resources:     map[string][]runtime.Object{},
-					},
-					Chart:     nil,
-					Config:    nil,
-					Manifest:  "",
-					Hooks:     nil,
-					Version:   0,
-					Namespace: "",
-					Labels:    nil,
+	mocks.HelmWrapperMock.EXPECT().InstallRelease(
+		envReleaseMatcher(envName),
+		gomock.Cond(func(arg any) bool {
+			if chrt, ok := arg.(*chart.Chart); ok {
+				return chrt.Name() == "mediawiki"
+			} else {
+				return false
+			}
+		}),
+		gomock.Cond(func(arg any) bool {
+			if values, ok := arg.(map[string]any); ok {
+				if mwCore, ok := values["mediawikiCore"].(map[string]any); ok {
+					return mwCore["ingress"] == "test.catalyst-qte.wmcloud.org"
+				} else {
+					return false
+				}
+			} else {
+				return false
+			}
+		}),
+	).DoAndReturn(func(relName string, _ *chart.Chart, _ map[string]any) (*release.Release, error) {
+		return &release.Release{Name: relName}, nil
+	})
+
+	mocks.HelmWrapperMock.EXPECT().GetRelease(
+		envReleaseMatcher(envName),
+		gomock.Any(),
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		return &release.Release{
+				Name: relName,
+				Info: &release.Info{
+					Status: release.StatusDeployed,
 				},
-				nil
-		})
+			},
+			nil
+	})
 
-	mocks.HelmClientMock.EXPECT().GetDeployments(envReleaseMatcher(envName)).Return(
-		[]*model.Object{
-			{
-				ObjImpl: map[string]any{
-					"status": map[string]interface{}{
-						"replicas":          1,
-						"availableReplicas": 1,
+	mocks.HelmWrapperMock.EXPECT().GetRelease(
+		envReleaseMatcher(envName),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		return &release.Release{
+				Name: relName,
+				Info: &release.Info{
+					Resources: map[string][]runtime.Object{
+						"deployment": {&unstructured.Unstructured{
+							Object: map[string]any{
+								"status": map[string]any{
+									"replicas":          1,
+									"availableReplicas": 1,
+								},
+							},
+						}},
 					},
 				},
 			},
-		},
-		nil,
-	)
+			nil
+	})
 }
 
 func mockPodLogs(envName string) {
-	mocks.HelmClientMock.EXPECT().GetDeployments(envReleaseMatcher(envName)).Return(
-		[]*model.Object{
-			{
-				ObjImpl: map[string]any{
-					"spec": map[string]any{
-						"selector": map[string]any{
-							"matchLabels": map[string]any{"pod": "selector"},
-						},
+	mocks.HelmWrapperMock.EXPECT().GetRelease(
+		envReleaseMatcher(envName),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		return &release.Release{
+				Name: relName,
+				Info: &release.Info{
+					Resources: map[string][]runtime.Object{
+						"deployment": {&unstructured.Unstructured{
+							Object: map[string]any{
+								"spec": map[string]any{
+									"selector": map[string]any{
+										"matchLabels": map[string]any{"pod": "selector"},
+									},
+								},
+							},
+						}},
 					},
 				},
 			},
+			nil
+	})
+
+	pod := v1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "logsPod",
 		},
-		nil,
-	).AnyTimes()
-	pod := v1.Pod{}
-	mocks.K8sClientMock.EXPECT().GetPods("pod=selector").Return(
+		Status: v1.PodStatus{
+			ContainerStatuses: []v1.ContainerStatus{
+				{
+					Name:  "logsCont",
+					Ready: true,
+				},
+			},
+		},
+		Spec: v1.PodSpec{
+			Containers: []v1.Container{
+				{
+					Name: "logsCont",
+				},
+			},
+		},
+	}
+	mocks.KubeWrapperMock.EXPECT().GetPods("cat-env", metav1.ListOptions{
+		LabelSelector: "pod=selector",
+	}).Return(
 		&v1.PodList{
 			Items: []v1.Pod{pod},
 		},
 		nil,
-	).AnyTimes()
-	logs := kubernetes.PodLogs{
-		Pod:        "logsRes",
-		Containers: nil,
-	}
-	mocks.K8sClientMock.EXPECT().GetLogs(&pod).Return(
-		[]kubernetes.PodLogs{logs},
+	)
+
+	mocks.KubeWrapperMock.EXPECT().StreamPodLogs(
+		"cat-env", "logsPod", gomock.Any(),
+	).Return(
+		io.NopCloser(bytes.NewReader([]byte("timestamp text"))),
 		nil,
-	).AnyTimes()
+	)
+}
+
+func mockEnvDeletion(envName string) {
+	mocks.HelmWrapperMock.EXPECT().GetRelease(envReleaseMatcher(envName), gomock.Any()).
+		Return(nil, nil)
+	mocks.HelmWrapperMock.EXPECT().UninstallRelease(envReleaseMatcher(envName))
 }
 
 func envReleaseMatcher(envName string) gomock.Matcher {

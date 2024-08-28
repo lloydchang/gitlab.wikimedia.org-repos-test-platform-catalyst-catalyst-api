@@ -2,33 +2,15 @@ package kubernetes
 
 import (
 	"bufio"
-	"context"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	clientset "k8s.io/client-go/kubernetes"
-	"k8s.io/client-go/tools/clientcmd"
 )
-
-const namespace = "cat-env"
-
-type KubernetesClient interface {
-	StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error
-	GetPod(releaseName string, appName string) (*v1.Pod, error)
-	GetPods(labelSelector string) (*v1.PodList, error)
-	GetLogs(pod *v1.Pod) ([]PodLogs, error)
-}
-
-type DefaultKubernetesClient struct {
-	clientset *clientset.Clientset
-	namespace string
-}
 
 type PodLogs struct {
 	Pod        string             `json:"pod"`
@@ -45,21 +27,18 @@ type LogEntry struct {
 	Log       string `json:"log"`
 }
 
-func NewKubernetesClient(kubeconfig string) KubernetesClient {
-	client := &DefaultKubernetesClient{}
-	config, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
-	utils.HandleError(err)
+type KubernetesClient struct {
+	kubeWrapper KubeClientWrapper
+}
 
-	client.clientset, err = clientset.NewForConfig(config)
-	utils.HandleError(err)
-
-	client.namespace = namespace
-	client.setUpNamespace()
-
+func NewKubernetesClient(kubeWrapper KubeClientWrapper) *KubernetesClient {
+	client := &KubernetesClient{
+		kubeWrapper: kubeWrapper,
+	}
 	return client
 }
 
-func (kc *DefaultKubernetesClient) PodLogStream(pod *v1.Pod, containerName string, follow bool) (io.ReadCloser, error) {
+func (kc *KubernetesClient) PodLogStream(pod *v1.Pod, containerName string, follow bool) (io.ReadCloser, error) {
 	var podLogOptions v1.PodLogOptions
 
 	podLogOptions = v1.PodLogOptions{
@@ -67,15 +46,10 @@ func (kc *DefaultKubernetesClient) PodLogStream(pod *v1.Pod, containerName strin
 		Follow:     follow,
 		Timestamps: true,
 	}
-
-	podLogRequest := kc.clientset.CoreV1().
-		Pods(kc.namespace).
-		GetLogs(pod.Name, &podLogOptions)
-
-	return podLogRequest.Stream(context.TODO())
+	return kc.kubeWrapper.StreamPodLogs(namespace, pod.Name, &podLogOptions)
 }
 
-func (kc *DefaultKubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
+func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
 	stream, err := kc.PodLogStream(pod, containerName, true)
 	if err != nil {
 		if strings.Contains(err.Error(), "PodInitializing") {
@@ -94,7 +68,7 @@ func (kc *DefaultKubernetesClient) StreamContainerLogs(pod *v1.Pod, containerNam
 	return nil
 }
 
-func (kc *DefaultKubernetesClient) GetPod(releaseName string, appName string) (*v1.Pod, error) {
+func (kc *KubernetesClient) GetPod(releaseName string, appName string) (*v1.Pod, error) {
 	var appPod *v1.Pod
 	pods, err := kc.GetPods("app=" + releaseName)
 	if err != nil {
@@ -115,8 +89,8 @@ func (kc *DefaultKubernetesClient) GetPod(releaseName string, appName string) (*
 	return appPod, err
 }
 
-func (kc *DefaultKubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
-	pods, err := kc.clientset.CoreV1().Pods(kc.namespace).List(context.TODO(), metav1.ListOptions{
+func (kc *KubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
+	pods, err := kc.kubeWrapper.GetPods(namespace, metav1.ListOptions{
 		LabelSelector: labelSelector,
 	})
 	if err != nil {
@@ -125,7 +99,7 @@ func (kc *DefaultKubernetesClient) GetPods(labelSelector string) (*v1.PodList, e
 	return pods, err
 }
 
-func (kc *DefaultKubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
+func (kc *KubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
 	var logs []PodLogs
 	var err error
 	var readyContainers []string
@@ -158,17 +132,6 @@ func (kc *DefaultKubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
 	}
 
 	return logs, nil
-}
-
-func (kc *DefaultKubernetesClient) setUpNamespace() {
-	_, err := kc.clientset.CoreV1().Namespaces().Get(context.TODO(), namespace, metav1.GetOptions{})
-	if err != nil {
-		nsSpec := &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}
-		_, err = kc.clientset.CoreV1().Namespaces().Create(context.TODO(), nsSpec, metav1.CreateOptions{})
-		if err != nil {
-			utils.HandleError(err)
-		}
-	}
 }
 
 func formatContainerLogs(logStream io.ReadCloser, containerName string, logChan chan PodContainerLogs) error {

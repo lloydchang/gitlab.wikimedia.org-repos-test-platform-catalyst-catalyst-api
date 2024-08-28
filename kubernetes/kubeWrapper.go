@@ -1,0 +1,68 @@
+package kubernetes
+
+import (
+	"context"
+	"io"
+
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/tools/clientcmd"
+)
+
+// Wrapper around the K8s client to allow for mocking during testing
+
+type KubeClientWrapper interface {
+	InjectClient(client *kubernetes.Clientset)
+	EnsureNamespace()
+	GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error)
+	StreamPodLogs(namespace string, podName string, options *v1.PodLogOptions) (io.ReadCloser, error)
+}
+
+type KubeWrapperImp struct {
+	client *kubernetes.Clientset
+}
+
+func NewKubeWrapper(kubeConfig string) KubeClientWrapper {
+	config, err := clientcmd.BuildConfigFromFlags("", kubeConfig)
+	utils.HandleError(err)
+	kubeClient, err := kubernetes.NewForConfig(config)
+	utils.HandleError(err)
+
+	kubeClientWrapper := &KubeWrapperImp{}
+	kubeClientWrapper.InjectClient(kubeClient)
+	kubeClientWrapper.EnsureNamespace()
+
+	return kubeClientWrapper
+}
+
+func (wi *KubeWrapperImp) InjectClient(client *kubernetes.Clientset) {
+	if wi.client == nil {
+		wi.client = client
+	}
+}
+
+func (wi *KubeWrapperImp) EnsureNamespace() {
+	_, err := wi.client.CoreV1().Namespaces().Get(context.TODO(), namespace, metav1.GetOptions{})
+	if err != nil {
+		nsSpec := &v1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}
+		_, err = wi.client.CoreV1().Namespaces().Create(context.TODO(), nsSpec, metav1.CreateOptions{})
+		if err != nil {
+			utils.HandleError(err)
+		}
+	}
+}
+
+func (wi *KubeWrapperImp) StreamPodLogs(
+	namespace string,
+	podName string,
+	options *v1.PodLogOptions,
+) (io.ReadCloser, error) {
+	return wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.TODO())
+}
+
+func (wi *KubeWrapperImp) GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error) {
+	return wi.client.CoreV1().Pods(namespace).List(context.TODO(), options)
+}

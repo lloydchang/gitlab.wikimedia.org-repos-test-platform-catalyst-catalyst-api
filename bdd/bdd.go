@@ -6,6 +6,8 @@ import (
 	"os"
 	"time"
 
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
+
 	"go.uber.org/mock/gomock"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -22,15 +24,15 @@ const defaultChartLocation = "../../charts.yaml"
 func DefaultSuiteSetup(mc *gomock.Controller) {
 	GinkgoHelper()
 
-	mocks.HelmClientMock = mocks.NewMockHelmClient(mc)
-	mocks.K8sClientMock = mocks.NewMockKubernetesClient(mc)
-	StartUpApi(GinkgoParallelProcess(), mocks.HelmClientMock, mocks.K8sClientMock, func() {})
+	mocks.HelmWrapperMock = mocks.NewMockHelmClientWrapper(mc)
+	mocks.KubeWrapperMock = mocks.NewMockKubeClientWrapper(mc)
+	StartUpApi(GinkgoParallelProcess(), mocks.HelmWrapperMock, mocks.KubeWrapperMock, func() {})
 }
 
 func StartUpApi(
 	runnerId int,
-	helmClientMock *mocks.MockHelmClient,
-	k8sClientMock *mocks.MockKubernetesClient,
+	helmWrapperMock *mocks.MockHelmClientWrapper,
+	kubeWrapperMock *mocks.MockKubeClientWrapper,
 	setUpSuite func(),
 ) {
 	GinkgoHelper()
@@ -39,7 +41,7 @@ func StartUpApi(
 	setUpSuite()
 	// The DB needs to be provided externally
 	waitForDB()
-	startUpCatalyst(runnerId, helmClientMock, k8sClientMock)
+	startUpCatalyst(runnerId, helmWrapperMock, kubeWrapperMock)
 	setUpRestClients(runnerId)
 }
 
@@ -67,15 +69,15 @@ func waitForDB() {
 }
 
 func startUpCatalyst(runnerId int,
-	helmClientMock *mocks.MockHelmClient,
-	k8sClientMock *mocks.MockKubernetesClient,
+	helmWrapperMock kubernetes.HelmClientWrapper,
+	kubeWrapperMock kubernetes.KubeClientWrapper,
 ) {
 	s := &setup.Singletons{}
 	var helmClientProvider setup.BackendDepProvider = func(s *setup.Singletons) any {
-		return helmClientMock
+		return kubernetes.NewHelmClient(helmWrapperMock, s.KnownCharts)
 	}
 	var kubernetesClientProvider setup.BackendDepProvider = func(_ *setup.Singletons) any {
-		return k8sClientMock
+		return kubernetes.NewKubernetesClient(kubeWrapperMock)
 	}
 	setup.WireUpCatalyst(
 		s,

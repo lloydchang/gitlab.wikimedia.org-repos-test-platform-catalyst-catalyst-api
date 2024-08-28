@@ -13,8 +13,8 @@ type Singletons struct {
 	Repository       *persistence.Repository
 	KnownCharts      kubernetes.KnownCharts
 	HashFunction     crypto.Hash
-	HelmClient       kubernetes.HelmClient
-	KubernetesClient kubernetes.KubernetesClient
+	HelmClient       *kubernetes.HelmClient
+	KubernetesClient *kubernetes.KubernetesClient
 	EnvService       *service.EnvironmentService
 	Catalyst         *service.Catalyst
 	Auth             *rest.Auth
@@ -32,8 +32,8 @@ type BackendDepProvider func(s *Singletons) any
 func WireUpCatalyst(s *Singletons, bd BackendDependencies) {
 	setUpPersistence(s)
 	loadKnownCharts(s)
-	s.HelmClient = bd.Helm(s).(kubernetes.HelmClient)
-	s.KubernetesClient = bd.K8s(s).(kubernetes.KubernetesClient)
+	s.HelmClient = bd.Helm(s).(*kubernetes.HelmClient)
+	s.KubernetesClient = bd.K8s(s).(*kubernetes.KubernetesClient)
 	s.EnvService = service.NewEnvironmentService(
 		s.Repository,
 		s.HelmClient,

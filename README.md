@@ -15,7 +15,7 @@ https://gitlab.wikimedia.org/repos/qte/catalyst
     1. `ssh -fL 6443:localhost:6443 k3s-dev.catalyst-qte.eqiad1.wikimedia.cloud -N`
     2. Test with `kubectl get nodes`. 
 
-*Note: Port-forwarding will need to be re-ran after each machine restart.* 
+*Note: Port-forwarding will need to be re-run after each machine restart.*
 
 ## Catalyst design diagram
 

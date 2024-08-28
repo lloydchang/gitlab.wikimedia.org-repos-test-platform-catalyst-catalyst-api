@@ -22,13 +22,13 @@ var deploymentTimeout, _ = strconv.Atoi(utils.GetEnv("DEPLOYMENT_TIMEOUT", "10")
 
 type EnvironmentService struct {
 	repo   *persistence.Repository
-	hc     kubernetes.HelmClient
+	hc     *kubernetes.HelmClient
 	kchrts kubernetes.KnownCharts
 }
 
 func NewEnvironmentService(
 	repo *persistence.Repository,
-	hc kubernetes.HelmClient,
+	hc *kubernetes.HelmClient,
 	kchrts kubernetes.KnownCharts,
 ) *EnvironmentService {
 	return &EnvironmentService{
