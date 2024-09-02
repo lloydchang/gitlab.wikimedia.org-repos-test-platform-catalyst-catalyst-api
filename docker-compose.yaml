@@ -2,7 +2,7 @@ name: catalyst-api
 
 services:
   db:
-    image: mariadb:11.4.2
+    image: mariadb:11.4.2 # When changing version, also change in `.gitlab-ci.yaml`
     environment:
       MARIADB_ROOT_PASSWORD: ${ROOT_PASS:-supersecret}
       MARIADB_DATABASE: ${DB_NAME:-catalyst}

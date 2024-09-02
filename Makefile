@@ -2,9 +2,11 @@
 SHELL := /bin/bash
 VERSION = $(shell cat VERSION)
 PACKAGE := gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api
+TEST_DB_USER ?= root
 TEST_DB_PASS ?= supersecret
-TEST_DB_NAME ?= catalyst
+TEST_DB_HOST ?= localhost
 TEST_DB_PORT ?= 3306
+TEST_DB_NAME ?= catalyst
 
 GO_LDFLAGS = \
   "-X '$(PACKAGE)/meta.Version=$(VERSION)'"
@@ -18,9 +20,15 @@ db-clean:
 test:
 	go list -f '{{range .GoFiles}}{{printf "%s/%s\n" $$.Dir .}}{{end}}{{range .XTestGoFiles}}{{printf "%s/%s\n" $$.Dir .}}{{end}}' ./... | while read f; do gofmt -e -d "$$f"; done
 
-bdd: db
-	TEST_DB_USER=root TEST_DB_PASS=$(TEST_DB_PASS) TEST_DB_HOST=localhost TEST_DB_PORT=$(TEST_DB_PORT) TEST_DB_DATABASE=$(TEST_DB_NAME) \
+bare-bdd:
+	TEST_DB_USER=$(TEST_DB_USER) TEST_DB_PASS=$(TEST_DB_PASS) TEST_DB_HOST=$(TEST_DB_HOST) TEST_DB_PORT=$(TEST_DB_PORT) TEST_DB_DATABASE=$(TEST_DB_NAME) \
 	go run github.com/onsi/ginkgo/v2/ginkgo -r --randomize-all --randomize-suites --fail-on-pending --fail-on-empty --keep-going
+
+bdd-local: db bare-bdd
+
+bdd-ci: bare-bdd
+
+bdd: bdd-local
 
 download:
 	go mod download

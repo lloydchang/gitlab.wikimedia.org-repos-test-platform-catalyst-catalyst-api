@@ -36,7 +36,7 @@ func setUpEnv() {
 	os.Setenv("ADMIN_TOKEN", adminToken)
 	os.Setenv("CHARTS_CONFIG_LOCATION", defaultChartLocation)
 	os.Setenv("DB_USER", utils.GetEnv("TEST_DB_USER", "root"))
-	os.Setenv("DB_PASS", utils.GetEnv("TEST_DB_PASS", "secret"))
+	os.Setenv("DB_PASS", utils.GetEnv("TEST_DB_PASS", "supersecret"))
 	os.Setenv("DB_HOST", utils.GetEnv("TEST_DB_HOST", "localhost"))
 	os.Setenv("DB_PORT", utils.GetEnv("TEST_DB_PORT", "3306"))
 	os.Setenv("DB_DATABASE", utils.GetEnv("TEST_DB_DATABASE", "catalyst"))

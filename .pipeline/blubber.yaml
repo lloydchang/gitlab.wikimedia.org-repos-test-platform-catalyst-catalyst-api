@@ -16,18 +16,21 @@ variants:
         - custom:
             requirements: [ go.mod, go.sum, Makefile ]
             command: [go, mod, download]
-    test:
+
+    unit-test:
       includes: [prep]
       runs:
         insecurely: true
       copies: [ local ]
       entrypoint: [make, test]
+
     build:
       includes: [prep]
       builders:
         - custom:
             requirements: [.]
             command: [make, build]
+
     production:
       base: docker-registry.wikimedia.org/wikimedia-buster:latest
       apt:

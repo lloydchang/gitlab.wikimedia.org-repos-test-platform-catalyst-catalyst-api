@@ -13,12 +13,41 @@ stages:
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
+  BDD_DB_PASSWORD: supersecret
+  BDD_DB_HOST: db
+  BDD_DB_NAME: catalyst
 
-unit:
+unit-test:
   stage: test
   extends: .kokkuri:build-and-run-image
   variables:
-    BUILD_VARIANT: test
+    BUILD_VARIANT: unit-test
+
+# Note the runner is required: https://gitlab.wikimedia.org/repos/releng/kokkuri#run-your-built-image-as-a-gitlab-ci-service
+build-bdd-runner:
+  stage: test
+  extends: .kokkuri:build-and-publish-image
+  variables:
+    BUILD_VARIANT: prep
+    PUBLISH_IMAGE_TAG: job-${CI_JOB_ID}
+
+bdd-test:
+  stage: test
+  needs: ["build-bdd-runner"]
+  image: "${BUILD_BDD_RUNNER_IMAGE_REF}"
+  variables:
+    TEST_DB_USER: root
+    TEST_DB_PASS: ${BDD_DB_PASSWORD}
+    TEST_DB_HOST: ${BDD_DB_HOST}
+    TEST_DB_DATABASE: ${BDD_DB_NAME}
+  services:
+    - name: mariadb:11.4.2 # When changing version, also change in `docker-compose.yaml`
+      alias: ${BDD_DB_HOST}
+      variables:
+        MARIADB_ROOT_PASSWORD: ${BDD_DB_PASSWORD}
+        MARIADB_DATABASE: ${BDD_DB_NAME}
+  script:
+    - make bdd-ci
 
 publish:
   stage: publish
