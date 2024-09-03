@@ -33,7 +33,30 @@ publish:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
 
-deploy:
+deploy-staging:
+  stage: deploy
+  image:
+    name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
+    entrypoint: [""]
+  tags:
+    - trusted
+  script:
+    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
+    - helm repo add bitnami https://charts.bitnami.com/bitnami
+    - |
+      helm upgrade --install --dependency-update --wait --namespace staging-control-plane --create-namespace --wait-for-jobs \
+        staging-catalyst-api ./helm/catalyst-api \
+        --set image.tag=${CI_COMMIT_SHORT_SHA} --set ingress.hostname=staging-api.catalyst.wmcloud.org \
+        --set mariadb.auth.username=${DB_USER} \
+        --set mariadb.auth.password=${DB_PASS} \
+        --set app.adminToken=${ADMIN_TOKEN} \
+        --set app.b64Kubeconfig=$(echo "${KUBECONFIG_CONTENTS}" | base64 -w0)
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
+  environment:
+    name: staging
+
+deploy-production:
   stage: deploy
   image:
     name: docker-registry.wikimedia.org/repos/abstract-wiki/ci-images/helm
@@ -53,5 +76,6 @@ deploy:
         --set app.b64Kubeconfig=$(echo "${KUBECONFIG_CONTENTS}" | base64 -w0)
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
+      when: manual
   environment:
     name: production
