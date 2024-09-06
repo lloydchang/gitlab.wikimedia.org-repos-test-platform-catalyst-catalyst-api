@@ -24,6 +24,13 @@ variants:
       copies: [ local ]
       entrypoint: [make, test]
 
+    bdd-test:
+      includes: [prep]
+      runs:
+        insecurely: true
+      copies: [ local ]
+      entrypoint: [make, mocks]
+
     build:
       includes: [prep]
       builders:

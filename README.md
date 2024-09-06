@@ -30,7 +30,7 @@ REST API and verify the different use cases/workflows for a client of the API, t
 a black box.
 
 Backend dependencies (e.g. Kubernetes) are mocked, with the exception of DB persistence which needs
-to be provided externally to the test code.
+to be provided externally to the test code. Generated mocks can be recreated with `make mocks`.
 
 The testing framework used is [Ginkgo](https://github.com/onsi/ginkgo), supplemented by matcher library
 [Gomega](https://github.com/onsi/gomega) and mocking library [gomock](https://github.com/uber-go/mock).

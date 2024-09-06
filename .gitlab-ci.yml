@@ -28,7 +28,7 @@ build-bdd-runner:
   stage: test
   extends: .kokkuri:build-and-publish-image
   variables:
-    BUILD_VARIANT: prep
+    BUILD_VARIANT: bdd-test
     PUBLISH_IMAGE_TAG: job-${CI_JOB_ID}
 
 bdd-test:
