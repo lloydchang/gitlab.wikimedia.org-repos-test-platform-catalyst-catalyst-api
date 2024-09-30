@@ -22,7 +22,7 @@ type Environment struct {
 type BaseEnvironment struct {
 	Id          uint            `json:"id" gorm:"primaryKey"`
 	OwnerId     *uint           `json:"ownerID" gorm:"foreignKey"`
-	Name        string          `json:"name" binding:"required" gorm:"uniqueIndex:name_deletedAt" gorm:"type:varchar(80)"`
+	Name        string          `json:"name" binding:"required" gorm:"type:varchar(80);uniqueIndex:name_deletedAt"`
 	ChartName   string          `json:"chartName" binding:"required,knownchart" gorm:"type:varchar(80)"`
 	Status      string          `json:"status" gorm:"type:varchar(20)"`
 	ReleaseName string          `json:"releaseName" gorm:"type:varchar(80)"`
