@@ -50,14 +50,22 @@ func (kc *KubernetesClient) PodLogStream(pod *v1.Pod, containerName string, foll
 }
 
 func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
-	stream, err := kc.PodLogStream(pod, containerName, true)
-	if err != nil {
-		if strings.Contains(err.Error(), "PodInitializing") {
-			return catalystError.PodInitializing{Err: err}
+	// todo: don't send error here, wait for pod to be initialized
+	//       error if the pod fails to initialize
+	initialized := false
+	var stream io.ReadCloser
+	var err error
+	for !initialized {
+		stream, err = kc.PodLogStream(pod, containerName, true)
+		if err == nil {
+			initialized = true
 		} else {
-			return err
+			if !strings.Contains(err.Error(), "PodInitializing") {
+				return err
+			}
 		}
 	}
+
 	defer stream.Close()
 
 	err = formatContainerLogs(stream, containerName, logChan)

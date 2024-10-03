@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"log"
 
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
@@ -98,6 +99,7 @@ func (c *Catalyst) CreateEnvironmentAsync(env *model.Environment) error {
 	// At this point we have inserted the new env in the DB and `env.ID` has been populated. Which
 	// means `env.ReleaseName` can now be set
 	env.ReleaseName = fmt.Sprintf("%s-%d", env.Name, env.Id)
+	log.Printf("%v", env)
 	err = c.repo.SaveModel(env)
 	if err != nil {
 		return err
@@ -182,6 +184,7 @@ func (c *Catalyst) StreamContainerLogs(
 
 	env, err := c.GetEnvironment(id)
 	if err != nil {
+		//todo: under which conditions will this end early?
 		notifyError(err)
 		return
 	}
@@ -189,6 +192,7 @@ func (c *Catalyst) StreamContainerLogs(
 	for _, container := range containers {
 		pod, err := c.k8s.GetPod(env.ReleaseName, container[0])
 		if err != nil {
+			//todo: under which conditions will this end early?
 			notifyError(err)
 			return
 		}
@@ -206,6 +210,7 @@ func (c *Catalyst) StreamContainerLogs(
 	for {
 		select {
 		case err := <-errChan:
+			// todo: under which condituion will this end the log stream early
 			notifyError(err)
 			return
 		case msg, ok := <-logChan:
