@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"runtime/debug"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -53,6 +54,7 @@ func handleError(c *gin.Context, err error) {
 	default:
 		//TODO: We should look into adding a structured logging library/framework
 		log.Printf("%v", err)
+		debug.PrintStack()
 		c.AbortWithStatus(http.StatusInternalServerError)
 	}
 }
