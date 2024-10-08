@@ -1,0 +1,34 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: catalyst
+build:
+  artifacts:
+    - image: catalyst
+      custom:
+        buildCommand: docker buildx build -f .pipeline/blubber.yaml --target production -t $IMAGE .
+        dependencies:
+          paths:
+            - "**/*.go"
+            - "go.mod"
+            - "go.sum"
+
+deploy:
+  helm:
+    releases:
+      - name: catalyst-api
+        chartPath: helm/catalyst-api
+        skipBuildDependencies: false
+        valuesFiles:
+          - helm/catalyst-api/values.yaml
+          - skaf/catalyst_values.yaml
+        version: 0.1.0
+        setValueTemplates:
+          image.repository: "{{.IMAGE_REPO_catalyst}}"
+          image.tag: "{{.IMAGE_TAG_catalyst}}@{{.IMAGE_DIGEST_catalyst}}"
+        setValues:
+          ingress.enabled: true
+          ingress.hostname: api.catalyst.nowhere
+          image.pullPolicy: "IfNotPresent"
+          service.type: NodePort
+          app.adminToken: 0-00000000-0000-0000-0000-000000000000
