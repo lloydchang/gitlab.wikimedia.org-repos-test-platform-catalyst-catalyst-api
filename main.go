@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os/user"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
@@ -28,6 +29,8 @@ func main() {
 			K8s:  kubernetesClientProvider,
 		},
 	)
+
+	fmt.Println("Starting server on port: " + utils.GetEnv("PORT", "8080"))
 
 	Singletons.Router.RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
 }
