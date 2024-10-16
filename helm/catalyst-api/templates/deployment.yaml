@@ -35,6 +35,8 @@ spec:
           value: "{{ .Values.app.adminToken }}"
         - name: K8S_CONFIG_PATH
           value: "/app/run/catalyst/kubeconfig.yaml"
+        - name: K8S_ENV_NAMESPACE
+          value: "{{ .Values.app.k8sEnvNamespace }}"
         volumeMounts:
         - name: catalyst-data
           mountPath: /app/run/catalyst

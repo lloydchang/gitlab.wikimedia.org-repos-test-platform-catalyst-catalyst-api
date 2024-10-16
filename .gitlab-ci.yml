@@ -79,7 +79,8 @@ deploy-staging:
         --set mariadb.auth.username=${DB_USER} \
         --set mariadb.auth.password=${DB_PASS} \
         --set app.adminToken=${ADMIN_TOKEN} \
-        --set app.b64Kubeconfig=$(echo "${KUBECONFIG_CONTENTS}" | base64 -w0)
+        --set app.b64Kubeconfig=$(echo "${KUBECONFIG_CONTENTS}" | base64 -w0) \
+        --set app.k8sEnvNamespace=cat-env-staging
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED
   environment:
