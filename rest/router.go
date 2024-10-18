@@ -167,20 +167,21 @@ func (r *Router) getEnvs(c *gin.Context) {
 }
 
 func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
-	var containers [][]string
+	var containers [2]string
 	for _, streamParam := range streamParams {
 		appName, containerName, err := parseStreamQueryParam(streamParam)
 		if err != nil {
 			handleError(c, err)
 			return
 		}
-		containers = append(containers, []string{appName, containerName})
+		containers = [2]string{appName, containerName}
 	}
 	c.Stream(func(w io.Writer) bool {
 		r.ct.StreamContainerLogs(
 			id,
 			containers,
 			func(err error) {
+				fmt.Printf("Error while streaming logs: %v\n", err)
 				handleError(c, err)
 			},
 			func(logs kubernetes.PodContainerLogs) {
@@ -188,6 +189,7 @@ func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
 				c.Writer.Flush()
 			},
 		)
+		fmt.Println("Stream ended")
 		return false
 	})
 }
@@ -195,6 +197,7 @@ func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
 func (r *Router) getEnvLogs(c *gin.Context) {
 	paramPairs := c.Request.URL.Query()
 	streamParams := paramPairs["stream"]
+
 	id, err := parseIdParam(c)
 	if err != nil {
 		handleError(c, err)
@@ -202,6 +205,7 @@ func (r *Router) getEnvLogs(c *gin.Context) {
 	}
 
 	if len(streamParams) > 0 {
+		c.Writer.Header().Set("Content-Type", "text/event-stream")
 		r.streamLogs(c, id, streamParams)
 	} else {
 		logs, err := r.ct.GetEnvironmentLogs(id)

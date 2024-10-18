@@ -171,10 +171,11 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 
 func (c *Catalyst) StreamContainerLogs(
 	id uint,
-	containers [][]string,
+	container [2]string,
 	notifyError func(error),
 	notifyEvent func(kubernetes.PodContainerLogs),
 ) {
+	fmt.Println("in Catalyst#StreamContainerLogs")
 	logsTerminated := 0
 	errChan := make(chan error)
 	logChan := make(chan kubernetes.PodContainerLogs)
@@ -186,9 +187,31 @@ func (c *Catalyst) StreamContainerLogs(
 		return
 	}
 
+	// wait for pod to be ready
+waitLoop:
+	for {
+		pod, err := c.k8s.GetPod(env.ReleaseName, container[0])
+		// find pod with matching container name
+		if err != nil {
+			fmt.Println("Error getting pod: ", err)
+			notifyError(err)
+			return
+		}
+		for _, containerStatuses := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
+			fmt.Println("ContainerStatuses: ", containerStatuses)
+			if containerStatuses.Name == container[1] {
+				if containerStatuses.Ready {
+					break waitLoop
+				}
+			}
+		}
+	}
+
 	for _, container := range containers {
+		fmt.Println("Container: ", container)
 		pod, err := c.k8s.GetPod(env.ReleaseName, container[0])
 		if err != nil {
+			fmt.Println("Error getting pod: ", err)
 			notifyError(err)
 			return
 		}
@@ -196,16 +219,17 @@ func (c *Catalyst) StreamContainerLogs(
 		go func() {
 			err = c.k8s.StreamContainerLogs(pod, container[1], logChan)
 			if err != nil {
+				fmt.Println("Error streaming container logs: ", err)
 				errChan <- err
 			}
 			logsTerminated++
 			termChan <- logsTerminated
 		}()
-	}
 
 	for {
 		select {
 		case err := <-errChan:
+			fmt.Println("Error channel msg: ", err)
 			notifyError(err)
 			return
 		case msg, ok := <-logChan:
@@ -214,9 +238,8 @@ func (c *Catalyst) StreamContainerLogs(
 				return
 			}
 		case terminated := <-termChan:
-			if terminated == len(containers) {
-				return
-			}
+			fmt.Println("Logs terminated: ", terminated)	
+			return
 		}
 	}
 }

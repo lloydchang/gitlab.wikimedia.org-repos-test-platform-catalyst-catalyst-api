@@ -50,11 +50,14 @@ func (kc *KubernetesClient) PodLogStream(pod *v1.Pod, containerName string, foll
 }
 
 func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
+	fmt.Println("In KubernetesClient StreamContainerLogs")
 	stream, err := kc.PodLogStream(pod, containerName, true)
 	if err != nil {
 		if strings.Contains(err.Error(), "PodInitializing") {
+			fmt.Println("PodInitializing error", err)
 			return catalystError.PodInitializing{Err: err}
 		} else {
+			fmt.Println("other error", err)
 			return err
 		}
 	}
@@ -135,8 +138,11 @@ func (kc *KubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
 }
 
 func formatContainerLogs(logStream io.ReadCloser, containerName string, logChan chan PodContainerLogs) error {
+	fmt.Println("In formatContainerLogs")
+	// TODO: this scanner is empty?
 	scanner := bufio.NewScanner(logStream)
 	for scanner.Scan() {
+		fmt.Println("formatContainerLogs scanner.Scan()")
 		line := scanner.Text()
 		parts := strings.SplitN(line, " ", 2)
 		if len(parts) == 2 {
@@ -144,6 +150,7 @@ func formatContainerLogs(logStream io.ReadCloser, containerName string, logChan 
 		}
 	}
 	if err := scanner.Err(); err != nil {
+		fmt.Println("formatContainerLogs scanner.Err()")
 		return err
 	}
 	return nil

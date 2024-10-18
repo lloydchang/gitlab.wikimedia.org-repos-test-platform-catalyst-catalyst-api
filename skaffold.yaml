@@ -6,7 +6,7 @@ build:
   artifacts:
     - image: catalyst
       custom:
-        buildCommand: docker buildx build -f .pipeline/blubber.yaml --target production -t $IMAGE .
+        buildCommand: docker buildx build -f .pipeline/blubber.yaml --target dev -t $IMAGE .
         dependencies:
           paths:
             - "**/*.go"
