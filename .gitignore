@@ -1,3 +1,5 @@
 .idea
 .vscode
 /catalyst-api
+.direnv
+helm/catalyst-api/charts

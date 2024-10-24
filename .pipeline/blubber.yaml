@@ -57,3 +57,24 @@ variants:
           GIN_MODE: "release"
       entrypoint: [./catalyst-api]
 
+    #TODO: newer version of delve
+    dev:
+      base: docker-registry.wikimedia.org/bookworm:latest
+      apt:
+        packages:
+          - ca-certificates
+          # To help debug locally from the deployed container
+          - curl
+          - delve
+      copies:
+        - from: build
+          source: /srv/app/catalyst-api
+          destination: /srv/app/catalyst-api
+        - from: local
+          source: charts.yaml
+          destination: /srv/app/charts.yaml
+      runs:
+        environment:
+          GIN_MODE: "release"
+      entrypoint: ["dlv", "exec", "./catalyst-api", "--headless", "--listen=:40000", "--api-version=2", "--accept-multiclient"]
+
