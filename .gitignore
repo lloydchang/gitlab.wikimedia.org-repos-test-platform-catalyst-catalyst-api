@@ -1,3 +1,6 @@
 .idea
 .vscode
 /catalyst-api
+.direnv
+helm/catalyst-api/charts
+_skaffold_env.yaml

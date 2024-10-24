@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os/user"
 
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
@@ -29,5 +30,7 @@ func main() {
 		},
 	)
 
-	Singletons.Router.RunRouter("0.0.0.0:" + utils.GetEnv("PORT", "8080"))
+	port := utils.GetEnv("PORT", "8080")
+	fmt.Println("catalyst-api server is running on port " + port)
+	Singletons.Router.RunRouter("0.0.0.0:" + port)
 }

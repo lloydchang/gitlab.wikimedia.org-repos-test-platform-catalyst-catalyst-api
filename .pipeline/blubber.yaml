@@ -16,6 +16,9 @@ variants:
         - custom:
             requirements: [ go.mod, go.sum, Makefile ]
             command: [go, mod, download]
+        - custom:
+            requirements: [ go.mod, go.sum, dummy/ ]
+            command: [go, build, -o, /dev/null, dummy/dummy.go]
 
     unit-test:
       includes: [prep]
@@ -56,4 +59,26 @@ variants:
         environment:
           GIN_MODE: "release"
       entrypoint: [./catalyst-api]
+
+    #TODO: newer version of delve
+    debug:
+      base: docker.io/golang:1.23.2
+      apt:
+        packages:
+          - ca-certificates
+          - delve
+      copies:
+        - from: build
+          source: /srv/app/catalyst-api
+          destination: /srv/app/catalyst-api
+        - from: local
+          source: charts.yaml
+          destination: /srv/app/charts.yaml
+      builders:
+        - custom:
+            command: [go, install, github.com/go-delve/delve/cmd/dlv@latest]
+      runs:
+        environment:
+          GIN_MODE: "release"
+      entrypoint: ["dlv", "exec", "./catalyst-api", "--headless", "--listen=:40000", "--api-version=2", "--accept-multiclient", "--continue"]
 

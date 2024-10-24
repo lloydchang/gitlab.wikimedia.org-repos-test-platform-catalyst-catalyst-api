@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+if [[ -z "$1" ]]; then
+  echo "Usage: ./dev-curl <path> [curl-args...]"
+  echo
+  echo "Example:"
+  echo "./dev-curl /api/apiTokens -X POST -d '{\"description\": \"test\"}'" 
+  echo
+  exit 1
+fi
+
+REQUEST_PATH="$1"
+shift
+API_HOST=$(grep -m 1 'hostname:' _skaffold_env.yaml | sed 's/.*: //')
+API_TOKEN=$(grep -m 1 'app.adminToken:' skaffold.yaml | sed 's/.*: //')
+
+set -x
+curl http://$API_HOST/$REQUEST_PATH -H "Authorization: ApiToken $API_TOKEN" "$@"
