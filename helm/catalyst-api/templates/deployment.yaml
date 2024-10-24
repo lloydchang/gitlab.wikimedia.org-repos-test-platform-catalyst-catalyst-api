@@ -59,3 +59,25 @@ spec:
         - name: catalyst-data
           mountPath: /app/run/catalyst
         command: ["bash", "-ec", 'echo "$KUBECONFIG" | base64 -d >/app/run/catalyst/kubeconfig.yaml']
+      - name: wait-for-mariadb
+        image: mariadb:10.5
+        command:
+        - sh
+        - -c
+        - |
+          START_TIME=$(date +%s)
+          TIMEOUT=120
+          while true; do
+            if mysqladmin ping -h "{{ .Release.Name }}-{{ .Values.app.db.host }}" --silent; then
+              echo "MariaDB is up and running."
+              exit 0
+            fi
+            CURRENT_TIME=$(date +%s)
+            ELAPSED_TIME=$((CURRENT_TIME - START_TIME))
+            if [ $ELAPSED_TIME -ge $TIMEOUT ]; then
+              echo "Timeout: MariaDB did not become available after $TIMEOUT seconds." >&2
+              exit 1
+            fi
+            echo "Waiting for MariaDB..."
+            sleep 2
+          done
