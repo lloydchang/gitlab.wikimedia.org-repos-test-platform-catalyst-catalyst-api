@@ -167,19 +167,19 @@ func (r *Router) getEnvs(c *gin.Context) {
 }
 
 func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
-	var containers [][]string
+	var containerNames []service.StreamParams
 	for _, streamParam := range streamParams {
-		appName, containerName, err := parseStreamQueryParam(streamParam)
+		params, err := parseStreamQueryParam(streamParam)
 		if err != nil {
 			handleError(c, err)
 			return
 		}
-		containers = append(containers, []string{appName, containerName})
+		containerNames = append(containerNames, params)
 	}
 	c.Stream(func(w io.Writer) bool {
 		r.ct.StreamContainerLogs(
 			id,
-			containers,
+			containerNames,
 			func(err error) {
 				handleError(c, err)
 			},

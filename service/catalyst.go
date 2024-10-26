@@ -40,6 +40,11 @@ func NewCatalyst(
 	}
 }
 
+type StreamParams struct {
+	AppName       string
+	ContainerName string
+}
+
 func (c *Catalyst) GetAllEnvironments() (*[]model.Environment, error) {
 	allEnvs, err := c.repo.GetEnvs()
 	if err != nil {
@@ -171,7 +176,7 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 
 func (c *Catalyst) StreamContainerLogs(
 	id uint,
-	containers [][]string,
+	containerNames []StreamParams,
 	notifyError func(error),
 	notifyEvent func(kubernetes.PodContainerLogs),
 ) {
@@ -186,15 +191,17 @@ func (c *Catalyst) StreamContainerLogs(
 		return
 	}
 
-	for _, container := range containers {
-		pod, err := c.k8s.GetPod(env.ReleaseName, container[0])
+	for _, name := range containerNames {
+		pod, err := c.k8s.GetPod(env.ReleaseName, name.AppName)
 		if err != nil {
 			notifyError(err)
 			return
 		}
 
+		// assign the value to be used in go func
+		containerName := name.ContainerName
 		go func() {
-			err = c.k8s.StreamContainerLogs(pod, container[1], logChan)
+			err = c.k8s.StreamContainerLogs(pod, containerName, logChan)
 			if err != nil {
 				errChan <- err
 			}
@@ -214,7 +221,7 @@ func (c *Catalyst) StreamContainerLogs(
 				return
 			}
 		case terminated := <-termChan:
-			if terminated == len(containers) {
+			if terminated == len(containerNames) {
 				return
 			}
 		}

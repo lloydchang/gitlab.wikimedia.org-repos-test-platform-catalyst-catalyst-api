@@ -2,6 +2,7 @@ package rest
 
 import (
 	"fmt"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"log"
 	"net/http"
 	"strings"
@@ -19,15 +20,15 @@ func parseIdParam(c *gin.Context) (uint, error) {
 	return id, nil
 }
 
-func parseStreamQueryParam(streamParam string) (string, string, error) {
+func parseStreamQueryParam(streamParam string) (service.StreamParams, error) {
 	appContainer := strings.Split(streamParam, "/")
 	if len(appContainer) != 2 || len(appContainer[0]) < 1 || len(appContainer[1]) < 1 {
-		return "", "", catalystError.InvalidQueryParam{
+		return service.StreamParams{}, catalystError.InvalidQueryParam{
 			Err: fmt.Errorf("could not parse app name and container name from stream parameter '%s'", streamParam),
 		}
 	}
 
-	return appContainer[0], appContainer[1], nil
+	return service.StreamParams{AppName: appContainer[0], ContainerName: appContainer[1]}, nil
 }
 
 func handleError(c *gin.Context, err error) {
@@ -48,7 +49,7 @@ func handleError(c *gin.Context, err error) {
 		_ = c.AbortWithError(http.StatusForbidden, err)
 	case catalystError.ClientError:
 		_ = c.AbortWithError(http.StatusBadRequest, err)
-	case catalystError.PodInitializing:
+	case catalystError.ContainerNotStarted:
 		_ = c.AbortWithError(http.StatusServiceUnavailable, err)
 	default:
 		//TODO: We should look into adding a structured logging library/framework

@@ -50,12 +50,10 @@ func (nf UnknownPod) Error() string {
 	return nf.Err.Error()
 }
 
-type PodInitializing struct {
+type ContainerNotStarted struct {
 	Err error
 }
 
-func (pi PodInitializing) serverError() {}
+func (ns ContainerNotStarted) serverError() {}
 
-func (pi PodInitializing) Error() string {
-	return pi.Err.Error()
-}
+func (ns ContainerNotStarted) Error() string { return ns.Err.Error() }
