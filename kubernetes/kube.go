@@ -50,14 +50,17 @@ func (kc *KubernetesClient) PodLogStream(pod *v1.Pod, containerName string, foll
 }
 
 func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
-	var startedContainers []string
-	for _, contStatuses := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
-		if *contStatuses.Started {
-			startedContainers = append(startedContainers, contStatuses.Name)
+	for _, contStatus := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
+		if contStatus.Name == containerName {
+			if contStatus.State.Terminated != nil {
+				// container ran to completion, etc.
+				break
+			} else if !*contStatus.Started {
+				return catalystError.ContainerNotStarted{Err: fmt.Errorf("container not started")}
+			} else {
+				break
+			}
 		}
-	}
-	if !slices.Contains(startedContainers, containerName) {
-		return catalystError.ContainerNotStarted{Err: fmt.Errorf("container not started")}
 	}
 	stream, err := kc.PodLogStream(pod, containerName, true)
 	if err != nil {
