@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"helm.sh/helm/v3/pkg/chart"
+
 	"gorm.io/gorm"
 )
 
@@ -16,7 +18,8 @@ const (
 
 type Environment struct {
 	BaseEnvironment
-	ValuesAsObject Object `json:"-" gorm:"-"`
+	ValuesAsObject Object       `json:"-" gorm:"-"`
+	Chart          *chart.Chart `json:"-" gorm:"-"`
 }
 
 type BaseEnvironment struct {
@@ -35,6 +38,15 @@ func (env *Environment) Persistable() {}
 
 func (env *Environment) IsDeleted() bool {
 	return env.Status == EnvDeleted
+}
+
+func (env *Environment) AddChart(chart *chart.Chart) {
+	// Apply overrides from environment to the chart values
+	if len(env.ValuesAsObject.ObjImpl) > 0 {
+		chartValues := Object{ObjImpl: chart.Values}
+		chartValues.DeepMerge(env.ValuesAsObject)
+	}
+	env.Chart = chart
 }
 
 func (env *Environment) UnmarshalJSON(data []byte) error {

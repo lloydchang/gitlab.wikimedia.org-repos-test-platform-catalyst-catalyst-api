@@ -77,7 +77,7 @@ func (c *Catalyst) GetEnvironment(id uint) (*model.Environment, error) {
 	return env, nil
 }
 
-func (c *Catalyst) GetCharts() []kubernetes.Chart {
+func (c *Catalyst) GetCharts() []kubernetes.ChartConfig {
 	return c.chrts.Charts
 }
 

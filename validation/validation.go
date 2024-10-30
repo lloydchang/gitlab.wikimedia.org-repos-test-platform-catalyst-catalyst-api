@@ -49,18 +49,24 @@ func (cv *CustomValidations) ChartIsKnown(chartName string) bool {
 }
 
 func (cv *CustomValidations) ValidateEnvParameters(env *model.Environment) (bool, error) {
-	envValues, chart, err := cv.ctx.EnvService.MergeUserAndChartValues(env)
+	chartConfig := cv.ctx.KnownCharts.ByName[env.ChartName]
+	chrt, err := chartConfig.LoadInstance(true)
 	if err != nil {
 		return false, err
 	}
-	// TODO: The Schema is optional, we should only validate if it's present
-	sch, err := jsonschema.CompileString("values.json.schema", string(chart.Schema))
+	env.AddChart(chrt)
+
+	if env.Chart.Schema == nil {
+		return true, nil
+	}
+
+	sch, err := jsonschema.CompileString(env.Chart.Name()+".sch.json", string(env.Chart.Schema))
 	if err != nil {
 		ics := catalystError.InvalidChartSchema{Err: err}
 		return false, ics
 	}
 
-	if err = sch.Validate(envValues.AsMap()); err != nil {
+	if err = sch.Validate(env.Chart.Values); err != nil {
 		iev := catalystError.InvalidEnvValues{Err: err}
 		return false, iev
 	}

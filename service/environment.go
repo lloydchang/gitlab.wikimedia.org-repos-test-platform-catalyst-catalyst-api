@@ -12,8 +12,6 @@ import (
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-	"helm.sh/helm/v3/pkg/chart"
-	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/release"
 )
 
@@ -100,29 +98,6 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 			time.Sleep(15 * time.Second)
 		}
 	}
-}
-
-func (es *EnvironmentService) MergeUserAndChartValues(env *model.Environment) (model.Object, *chart.Chart, error) {
-	chart := es.kchrts.ByName[env.ChartName]
-	chartPath, err := chart.Download()
-	if err != nil {
-		return model.Object{}, nil, err
-	}
-
-	chrt, err := loader.Load(chartPath)
-	if err != nil {
-		return model.Object{}, nil, err
-	}
-
-	chartValues := model.Object{
-		ObjImpl: chrt.Values,
-		Err:     nil,
-	}
-
-	if len(env.ValuesAsObject.ObjImpl) > 0 {
-		chartValues.DeepMerge(env.ValuesAsObject)
-	}
-	return chartValues, chrt, nil
 }
 
 func (es *EnvironmentService) allK8sDeploymentsAreAvailable(relName string) bool {

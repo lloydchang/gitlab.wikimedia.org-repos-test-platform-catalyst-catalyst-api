@@ -7,7 +7,6 @@ import (
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 
-	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/release"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -48,34 +47,23 @@ func (hc *HelmClient) GetDeployments(relName string) ([]*model.Object, error) {
 }
 
 func (hc *HelmClient) DeployChart(env *model.Environment) error {
-	chart := hc.knownCharts.ByName[env.ChartName]
-	chartPath, err := chart.Download()
-	if err != nil {
-		return err
-	}
-
-	chrt, err := loader.Load(chartPath)
-	if err != nil {
-		return err
-	}
-
-	// Apply overrides from environment to the chart values
-	if len(env.ValuesAsObject.ObjImpl) > 0 {
-		chartValues := model.Object{
-			ObjImpl: chrt.Values,
-			Err:     nil,
+	if env.Chart == nil {
+		chartConfig := hc.knownCharts.ByName[env.ChartName]
+		chrt, err := chartConfig.LoadInstance(true)
+		if err != nil {
+			return err
 		}
-		chartValues.DeepMerge(env.ValuesAsObject)
+		env.AddChart(chrt)
 	}
 
 	if hc.releaseExists(env.ReleaseName) {
-		rel, err := hc.helmWrapper.UpgradeRelease(env.ReleaseName, chrt, chrt.Values)
+		rel, err := hc.helmWrapper.UpgradeRelease(env.ReleaseName, env.Chart, env.Chart.Values)
 		if err != nil {
 			return err
 		}
 		log.Printf(`Updated release "%s" for chart "%s"`, rel.Name, env.ChartName)
 	} else {
-		rel, err := hc.helmWrapper.InstallRelease(env.ReleaseName, chrt, chrt.Values)
+		rel, err := hc.helmWrapper.InstallRelease(env.ReleaseName, env.Chart, env.Chart.Values)
 		if err != nil {
 			return err
 		}

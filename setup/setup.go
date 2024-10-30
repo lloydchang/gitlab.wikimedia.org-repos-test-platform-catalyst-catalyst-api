@@ -69,7 +69,7 @@ func setUpPersistence(s *Singletons) {
 
 func loadKnownCharts(s *Singletons) {
 	s.KnownCharts = kubernetes.KnownCharts{}
-	err := s.KnownCharts.Load()
+	err := s.KnownCharts.LoadConfigs()
 	utils.HandleError(err)
 }
 

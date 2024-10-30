@@ -311,8 +311,18 @@ components:
           example: "https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts"
         directory:
           type: string
-          description: path in the chart repo where chart lives
+          description: "path in the chart repo where chart lives"
           example: mediawiki
+        catalystDefaults:
+          type: object
+          additionalProperties: true
+          description: "default chart values used by Catalyst"
+          example: |
+            {
+              "functionEvaluator": {
+                "enableAppArmor": false
+              }
+            }
 
     ChartDetails:
       type: object
