@@ -41,7 +41,7 @@ bdd-test:
     TEST_DB_HOST: ${BDD_DB_HOST}
     TEST_DB_DATABASE: ${BDD_DB_NAME}
   services:
-    - name: mariadb:11.4.2 # When changing version, also change in `docker-compose.yaml`
+    - name: mariadb:11.5.2 # When changing version, also change in `docker-compose.yaml`
       alias: ${BDD_DB_HOST}
       variables:
         MARIADB_ROOT_PASSWORD: ${BDD_DB_PASSWORD}
