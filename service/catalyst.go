@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
@@ -150,9 +152,13 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 
 	var logs []kubernetes.PodLogs
 	for _, deployment := range deployments {
-		matchLabels := deployment.Get("spec").Get("selector").Get("matchLabels").ObjImpl
+		matchLabels, err := utils.Get(deployment, "spec", "selector", "matchLabels")
+		if err != nil {
+			return nil, err
+		}
+
 		var podsLabelSelector string
-		for lk, lv := range matchLabels {
+		for lk, lv := range matchLabels.(map[string]any) {
 			podsLabelSelector = lk + "=" + lv.(string)
 			break
 		}

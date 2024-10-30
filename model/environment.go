@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+
 	"helm.sh/helm/v3/pkg/chart"
 
 	"gorm.io/gorm"
@@ -18,8 +20,8 @@ const (
 
 type Environment struct {
 	BaseEnvironment
-	ValuesAsObject Object       `json:"-" gorm:"-"`
-	Chart          *chart.Chart `json:"-" gorm:"-"`
+	Values map[string]any `json:"-" gorm:"-"`
+	Chart  *chart.Chart   `json:"-" gorm:"-"`
 }
 
 type BaseEnvironment struct {
@@ -31,7 +33,7 @@ type BaseEnvironment struct {
 	ReleaseName string          `json:"releaseName" gorm:"type:varchar(80)"`
 	CreatedAt   time.Time       `json:"createdAt"` // UTC
 	DeletedAt   gorm.DeletedAt  `json:"deletedAt" gorm:"uniqueIndex:name_deletedAt;default:'0000-00-00';not null"`
-	Values      json.RawMessage `json:"values" binding:"required,validvalues"`
+	RawValues   json.RawMessage `json:"values" binding:"required" gorm:"column:values"`
 }
 
 func (env *Environment) Persistable() {}
@@ -42,9 +44,8 @@ func (env *Environment) IsDeleted() bool {
 
 func (env *Environment) AddChart(chart *chart.Chart) {
 	// Apply overrides from environment to the chart values
-	if len(env.ValuesAsObject.ObjImpl) > 0 {
-		chartValues := Object{ObjImpl: chart.Values}
-		chartValues.DeepMerge(env.ValuesAsObject)
+	if len(env.Values) > 0 {
+		utils.DeepMerge(chart.Values, env.Values)
 	}
 	env.Chart = chart
 }
@@ -56,9 +57,12 @@ func (env *Environment) UnmarshalJSON(data []byte) error {
 	}
 	newEnv := Environment{
 		BaseEnvironment: baseEnv,
-		ValuesAsObject:  AsObject(baseEnv.Values),
+	}
+	err := json.Unmarshal(baseEnv.RawValues, &newEnv.Values)
+	if err != nil {
+		return err
 	}
 
 	*env = newEnv
-	return newEnv.ValuesAsObject.Err
+	return nil
 }

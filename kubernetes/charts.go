@@ -15,7 +15,6 @@ import (
 	"helm.sh/helm/v3/pkg/chart"
 
 	"github.com/codeclysm/extract/v3"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gopkg.in/yaml.v3"
 	"helm.sh/helm/v3/pkg/chart/loader"
@@ -92,8 +91,7 @@ func (chartConfig *ChartConfig) LoadInstance(mergeCatalystDefaults bool) (*chart
 	}
 
 	if mergeCatalystDefaults && len(chartConfig.CatalystDefaults) > 0 {
-		chartValues := model.Object{ObjImpl: chrt.Values}
-		chartValues.DeepMerge(model.Object{ObjImpl: chartConfig.CatalystDefaults})
+		utils.DeepMerge(chrt.Values, chartConfig.CatalystDefaults)
 	}
 
 	return chrt, nil

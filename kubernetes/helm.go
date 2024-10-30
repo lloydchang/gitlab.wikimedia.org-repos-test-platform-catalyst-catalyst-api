@@ -31,19 +31,19 @@ func (hc *HelmClient) GetRelease(relName string, getResourceInfo bool) (*release
 	return hc.helmWrapper.GetRelease(relName, getResourceInfo)
 }
 
-func (hc *HelmClient) GetDeployments(relName string) ([]*model.Object, error) {
-	var depObjects []*model.Object
+// GetDeployments Use utils.Get to extract values from the returned nested structures
+func (hc *HelmClient) GetDeployments(relName string) ([]any, error) {
+	var depsAsStruct []any
 	deps, err := hc.getResources(relName, "deployment")
 	if err != nil {
 		return nil, err
 	}
 
 	for _, dep := range deps {
-		depObjects = append(depObjects, &model.Object{
-			ObjImpl: dep.(runtime.Unstructured).UnstructuredContent(),
-		})
+		depAsStruct := dep.(runtime.Unstructured).UnstructuredContent()
+		depsAsStruct = append(depsAsStruct, depAsStruct)
 	}
-	return depObjects, nil
+	return depsAsStruct, nil
 }
 
 func (hc *HelmClient) DeployChart(env *model.Environment) error {

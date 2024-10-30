@@ -107,8 +107,13 @@ func (es *EnvironmentService) allK8sDeploymentsAreAvailable(relName string) bool
 	}
 
 	for _, deployment := range deployments {
-		status := deployment.Get("status").ObjImpl
-		if status["replicas"] != status["availableReplicas"] {
+		replicas, errR := utils.Get(deployment, "status", "replicas")
+		availReplicas, errA := utils.Get(deployment, "status", "availableReplicas")
+		if errR != nil || errA != nil {
+			return false
+		}
+
+		if replicas != availReplicas {
 			return false
 		}
 	}
