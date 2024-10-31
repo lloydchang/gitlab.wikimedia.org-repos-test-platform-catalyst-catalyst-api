@@ -187,6 +187,7 @@ func (c *Catalyst) StreamContainerLogs(
 	notifyEvent func(kubernetes.PodContainerLogs),
 ) {
 	logsTerminated := 0
+	numContainers := 0
 	errChan := make(chan error)
 	logChan := make(chan kubernetes.PodContainerLogs)
 	termChan := make(chan int)
@@ -198,22 +199,33 @@ func (c *Catalyst) StreamContainerLogs(
 	}
 
 	for _, name := range containerNames {
-		pod, err := c.k8s.GetPod(env.ReleaseName, name.AppName)
+		pods, err := c.k8s.GetPods("app=" + env.ReleaseName + "-" + name.AppName)
 		if err != nil {
 			notifyError(err)
 			return
 		}
+		if len(pods.Items) == 0 {
+			notifyError(catalystError.UnknownPod{
+				Err: fmt.Errorf("could not find any pods matching label '%s-%s' for environment '%s'",
+					env.ReleaseName, name.AppName, env.ReleaseName),
+			})
+			return
+		}
 
-		// assign the value to be used in go func
-		containerName := name.ContainerName
-		go func() {
-			err = c.k8s.StreamContainerLogs(pod, containerName, logChan)
-			if err != nil {
-				errChan <- err
-			}
-			logsTerminated++
-			termChan <- logsTerminated
-		}()
+		for _, foundPod := range pods.Items {
+			// assign the value to be used in go func
+			containerName := name.ContainerName
+			pod := foundPod
+			numContainers++
+			go func() {
+				err = c.k8s.StreamContainerLogs(&pod, containerName, logChan)
+				if err != nil {
+					errChan <- err
+				}
+				logsTerminated++
+				termChan <- logsTerminated
+			}()
+		}
 	}
 
 	for {
@@ -227,7 +239,7 @@ func (c *Catalyst) StreamContainerLogs(
 				return
 			}
 		case terminated := <-termChan:
-			if terminated == len(containerNames) {
+			if terminated == numContainers {
 				return
 			}
 		}

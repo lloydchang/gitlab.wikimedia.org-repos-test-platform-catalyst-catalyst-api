@@ -1,6 +1,7 @@
 package envs
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -50,6 +51,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 			func(client bdd.Client) {
 				var env map[string]any
 				var envId int
+				var releaseName string
 
 				BeforeEach(func() {
 					rc = bdd.Clients[client]
@@ -59,6 +61,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 					res = createEnvironment(rc, envName)
 					bdd.ExtractBody(res, &env)
 					envId = int(env["id"].(float64))
+					releaseName = env["releaseName"].(string)
 				})
 
 				It("POST /environments", func() {
@@ -168,6 +171,98 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 					case bdd.Admin:
 						rcUser := bdd.Clients[bdd.User]
 						res, err = rcUser.Get(fmt.Sprintf("/environments/%d/logs", envId))
+						Expect(err).ShouldNot(HaveOccurred())
+						Expect(res).To(HaveHTTPStatus(http.StatusForbidden))
+					default:
+						Fail("Unexpected client. This should not have happened")
+					}
+				})
+
+				It("GET /environments/:id/logs?stream=logsPod/logsCont", func() {
+					doRequest := func() {
+						res, err := rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", envId))
+						Expect(err).ShouldNot(HaveOccurred())
+						defer res.Body.Close()
+						scanner := bufio.NewScanner(res.Body)
+						Eventually(func() string {
+							scanner.Scan()
+							line := scanner.Text()
+							return line
+						}).
+							WithTimeout(10 * time.Second).
+							WithPolling(2 * time.Second).
+							Should(Equal("data:{\"name\":\"logsCont\",\"logs\":[{\"timestamp\":\"timestamp\",\"log\":\"text\"}]}"))
+					}
+
+					By("eventually all logs are streamed")
+					mockPodLogsStream(releaseName, false, 1)
+					doRequest()
+
+					By("logs from terminated containers are also returned")
+					mockPodLogsStream(releaseName, true, 1)
+					doRequest()
+
+					By("unauthenticated calls should be rejected")
+					res, err = rcNoAuth.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", envId))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusUnauthorized))
+
+					By("access rights should be correct")
+					switch client {
+					case bdd.User:
+						mockPodLogsStream(releaseName, false, 1)
+
+						rcAdmin := bdd.Clients[bdd.Admin]
+						res, err = rcAdmin.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", envId))
+						Expect(err).ShouldNot(HaveOccurred())
+						Expect(res).To(HaveHTTPStatus(http.StatusOK))
+					case bdd.Admin:
+						rcUser := bdd.Clients[bdd.User]
+						res, err = rcUser.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", envId))
+						Expect(err).ShouldNot(HaveOccurred())
+						Expect(res).To(HaveHTTPStatus(http.StatusForbidden))
+					default:
+						Fail("Unexpected client. This should not have happened")
+					}
+				})
+
+				It("GET /environments/:id/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", func() {
+					By("logs from multiple containers are streamed")
+					mockPodLogsStream(releaseName, false, 2)
+					res, err := rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", envId))
+					Expect(err).ShouldNot(HaveOccurred())
+					defer res.Body.Close()
+					scanner := bufio.NewScanner(res.Body)
+					var logs []string
+					Eventually(func() []string {
+						scanner.Scan()
+						logs = append(logs, scanner.Text())
+						return logs
+					}).
+						WithTimeout(10 * time.Second).
+						WithPolling(2 * time.Second).
+						Should(ContainElements(
+							"data:{\"name\":\"logsCont\",\"logs\":[{\"timestamp\":\"timestamp\",\"log\":\"text\"}]}",
+							"data:{\"name\":\"logsCont2\",\"logs\":[{\"timestamp\":\"timestamp\",\"log\":\"text\"}]}",
+						))
+
+					By("unauthenticated calls should be rejected")
+					res, err = rcNoAuth.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", envId))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusUnauthorized))
+
+					By("access rights should be correct")
+					switch client {
+					case bdd.User:
+						mockPodLogsStream(releaseName, false, 2)
+
+						rcAdmin := bdd.Clients[bdd.Admin]
+						res, err = rcAdmin.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", envId))
+						Expect(err).ShouldNot(HaveOccurred())
+						Expect(res).To(HaveHTTPStatus(http.StatusOK))
+					case bdd.Admin:
+						rcUser := bdd.Clients[bdd.User]
+						res, err = rcUser.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", envId))
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(res).To(HaveHTTPStatus(http.StatusForbidden))
 					default:
@@ -372,6 +467,65 @@ func mockEnvCreation(envName string) {
 			},
 			nil
 	})
+}
+
+func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int) {
+	var startedStatus = true
+	var terminatedState v1.ContainerStateTerminated
+	if isTerminated {
+		terminatedState = v1.ContainerStateTerminated{}
+	}
+
+	pod := v1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "logsPod",
+		},
+		Status: v1.PodStatus{
+			ContainerStatuses: []v1.ContainerStatus{
+				{
+					Name:    "logsCont",
+					Ready:   true,
+					Started: &startedStatus,
+					State: v1.ContainerState{
+						Terminated: &terminatedState,
+					},
+				},
+				{
+					Name:    "logsCont2",
+					Ready:   true,
+					Started: &startedStatus,
+					State: v1.ContainerState{
+						Terminated: &terminatedState,
+					},
+				},
+			},
+		},
+		Spec: v1.PodSpec{
+			Containers: []v1.Container{
+				{
+					Name: "logsCont",
+				},
+				{
+					Name: "logsCont2",
+				},
+			},
+		},
+	}
+	mocks.KubeWrapperMock.EXPECT().GetPods("cat-env", metav1.ListOptions{
+		LabelSelector: "app=" + releaseName + "-logsPod",
+	}).Return(
+		&v1.PodList{
+			Items: []v1.Pod{pod},
+		},
+		nil,
+	).Times(numContainers)
+
+	mocks.KubeWrapperMock.EXPECT().StreamPodLogs(
+		"cat-env", "logsPod", gomock.Any(),
+	).DoAndReturn(func(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader([]byte("timestamp text"))),
+			nil
+	}).Times(numContainers)
 }
 
 func mockPodLogs(envName string) {

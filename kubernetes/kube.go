@@ -76,27 +76,6 @@ func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName strin
 	return nil
 }
 
-func (kc *KubernetesClient) GetPod(releaseName string, appName string) (*v1.Pod, error) {
-	var appPod *v1.Pod
-	pods, err := kc.GetPods("app=" + releaseName)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, pod := range pods.Items {
-		if strings.Contains(pod.Name, appName+"-") {
-			appPod = &pod
-			break
-		}
-	}
-
-	if appPod == nil {
-		return nil, catalystError.UnknownPod{Err: fmt.Errorf("could not find pod '%s' for environment '%s'", appName, releaseName)}
-	}
-
-	return appPod, err
-}
-
 func (kc *KubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
 	pods, err := kc.kubeWrapper.GetPods(namespace, metav1.ListOptions{
 		LabelSelector: labelSelector,
