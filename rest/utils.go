@@ -2,10 +2,12 @@ package rest
 
 import (
 	"fmt"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 	"log"
 	"net/http"
+	"runtime/debug"
 	"strings"
+
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 
 	"github.com/gin-gonic/gin"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
@@ -52,8 +54,10 @@ func handleError(c *gin.Context, err error) {
 	case catalystError.ContainerNotStarted:
 		_ = c.AbortWithError(http.StatusServiceUnavailable, err)
 	default:
-		//TODO: We should look into adding a structured logging library/framework
-		log.Printf("%v", err)
+		//TODO: It would be interesting to look into any library options to use an MDC (Mapped
+		// Diagnostic Context) here. An MDC could be used to enrich the log with useful info:
+		// affected environment, node, etc
+		log.Println(err, "\n", string(debug.Stack()))
 		c.AbortWithStatus(http.StatusInternalServerError)
 	}
 }
