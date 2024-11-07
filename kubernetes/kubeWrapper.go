@@ -60,7 +60,7 @@ func (wi *KubeWrapperImp) StreamPodLogs(
 	podName string,
 	options *v1.PodLogOptions,
 ) (io.ReadCloser, error) {
-	return wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.TODO())
+	return wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.Background())
 }
 
 func (wi *KubeWrapperImp) GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error) {

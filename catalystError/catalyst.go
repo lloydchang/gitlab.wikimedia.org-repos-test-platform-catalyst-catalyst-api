@@ -50,6 +50,17 @@ func (nf UnknownPod) Error() string {
 	return nf.Err.Error()
 }
 
+//
+
+type UnknownContainer struct {
+	Err error
+}
+
+func (nf UnknownContainer) clientError()  {}
+func (nf UnknownContainer) Error() string { return nf.Err.Error() }
+
+//
+
 type ContainerNotStarted struct {
 	Err error
 }
