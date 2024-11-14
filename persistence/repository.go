@@ -96,3 +96,10 @@ func (rep *Repository) SoftDeleteEnv(env *model.Environment) error {
 	}
 	return nil
 }
+
+func (rep *Repository) WithTransaction(f func(tRep *Repository) error) error {
+	return rep.Transaction(func(tx *gorm.DB) error {
+		tRep := Repository{tx}
+		return f(&tRep)
+	})
+}

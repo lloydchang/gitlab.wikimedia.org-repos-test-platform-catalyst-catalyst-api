@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"runtime/debug"
 	"strconv"
 	"time"
+
+	"gorm.io/gorm/clause"
 
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
@@ -37,8 +40,13 @@ func NewEnvironmentService(
 }
 
 func (es *EnvironmentService) MarkAsFailed(env *model.Environment, originalError error) error {
+	return MarkAsFailed(es.repo, env, originalError)
+}
+
+// MarkAsFailed Useful inside of transactions
+func MarkAsFailed(repo *persistence.Repository, env *model.Environment, originalError error) error {
 	env.Status = model.EnvFailed
-	errUpd := es.repo.SaveModel(env)
+	errUpd := repo.SaveModel(env)
 	if errUpd != nil {
 		return errors.Join(errUpd, originalError)
 	} else {
@@ -52,51 +60,76 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 	timeoutDuration := time.Duration(deploymentTimeout) * time.Minute
 	timeout, cancel := context.WithTimeout(context.Background(), timeoutDuration)
 	defer cancel()
+	done := false
 	for {
-		rel, err := es.hc.GetRelease(env.ReleaseName, true)
-		if err != nil {
-			err = es.MarkAsFailed(env, err)
-			log.Printf("%v", err)
-			return
-		}
+		// The transaction and lock handle the possibility of the env being deleted while we wait
+		// for deployment to complete
+		tErr := es.repo.WithTransaction(func(tRep *persistence.Repository) error {
+			failDueTo := func(err error) error {
+				log.Println(err, "\n", string(debug.Stack()))
+				done = true
+				return MarkAsFailed(tRep, env, nil)
+			}
 
-		select {
-		case <-timeout.Done():
-			err = es.MarkAsFailed(
-				env,
-				fmt.Errorf("environment '%s' is not available after %d minutes",
+			// Do not change this to a SHARE lock. It can lead to a subtle deadlock with the
+			// env delete operation. See:
+			// https://dev.mysql.com/doc/refman/5.7/en/innodb-deadlock-example.html
+			// (old version but still applies and clearly explained)
+			tRep.Clauses(clause.Locking{Strength: "UPDATE"}).Find(env)
+
+			tEnv, err := tRep.GetEnv(env.Id)
+			if err != nil {
+				return failDueTo(err)
+			}
+
+			if tEnv.IsDeleted() {
+				done = true
+				return nil
+			}
+
+			rel, err := es.hc.GetRelease(env.ReleaseName, true)
+			if err != nil {
+				return failDueTo(err)
+			}
+
+			select {
+			case <-timeout.Done():
+				err = fmt.Errorf("environment '%s' is not available after %d minutes",
 					env.Name,
 					int(timeoutDuration.Minutes()),
-				),
-			)
-			log.Printf("%v", err)
-			return
-		default:
-			if rel.Info.Status != release.StatusDeployed {
-				err = es.MarkAsFailed(
-					env,
-					fmt.Errorf("deployment for environment '%s' failed. Status is '%v'",
+				)
+				return failDueTo(err)
+			default:
+				if rel.Info.Status != release.StatusDeployed {
+					err = fmt.Errorf("deployment for environment '%s' failed. Status is '%v'",
 						env.Name,
 						rel.Info.Status,
-					),
-				)
-				log.Printf("%v", err)
-				return
-			}
-
-			// Even if the Helm release is marked as "deployed", that doesn't mean the deployment
-			// succeeded. We verify the K8s deployments too
-			if es.allK8sDeploymentsAreAvailable(rel.Name) {
-				env.Status = model.EnvRunning
-				err = es.repo.SaveModel(env)
-				if err != nil {
-					log.Printf("%v", err)
+					)
+					return failDueTo(err)
 				}
-				return
-			}
 
-			time.Sleep(15 * time.Second)
+				// Even if the Helm release is marked as "deployed", that doesn't mean the deployment
+				// succeeded. We verify the K8s deployments too
+				if es.allK8sDeploymentsAreAvailable(rel.Name) {
+					env.Status = model.EnvRunning
+					err = tRep.SaveModel(env)
+					if err != nil {
+						return failDueTo(err)
+					}
+					done = true
+				}
+			}
+			return nil
+		})
+		if tErr != nil {
+			log.Println("Transaction canceled: ", tErr, "\n", string(debug.Stack()))
+			done = true
 		}
+
+		if done {
+			return
+		}
+		time.Sleep(15 * time.Second)
 	}
 }
 

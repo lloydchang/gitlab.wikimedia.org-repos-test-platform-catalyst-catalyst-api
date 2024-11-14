@@ -58,7 +58,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 					rcNoAuth = bdd.Clients[bdd.NoAuth]
 					envName = "BDD-Env-" + uniqueId()
 
-					res = createEnvironment(rc, envName)
+					res = createDefaultEnvironment(rc, envName)
 					bdd.ExtractBody(res, &env)
 					envId = int(env["id"].(float64))
 					releaseName = env["releaseName"].(string)
@@ -79,17 +79,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 					))
 
 					By("eventually the environment is running")
-					Eventually(func() string {
-						envId = int(env["id"].(float64))
-						res, err = rc.Get(fmt.Sprintf("/environments/%d", envId))
-						Expect(err).ShouldNot(HaveOccurred())
-
-						bdd.ExtractBody(res, &env)
-						return env["status"].(string)
-					}).
-						WithTimeout(10 * time.Second).
-						WithPolling(2 * time.Second).
-						Should(Equal("running"))
+					waitForEnvRunning(rc, env)
 
 					By("unauthenticated calls should be rejected")
 					res, err = rcNoAuth.Post("/environments", nil)
@@ -142,6 +132,11 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id/logs", func() {
+					// Our mocks library is not very flexible, so we need this. Make sure mock
+					// expectations are consumed before further adding expectations, or else things
+					// can go boom
+					waitForEnvRunning(rc, env)
+
 					By("should return the expected pod logs")
 					mockPodLogs(envName)
 
@@ -271,14 +266,14 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 				})
 
 				It("GET /environments", func() {
-					res = createEnvironment(bdd.Clients[bdd.User2], "BDD-Env-"+uniqueId())
+					res = createDefaultEnvironment(bdd.Clients[bdd.User2], "BDD-Env-"+uniqueId())
 					bdd.ExtractBody(res, &env)
 					envUser2Id := int(env["id"].(float64))
 
 					switch client {
 					case bdd.User:
 						By("user should see only their own environments")
-						res = createEnvironment(bdd.Clients[bdd.Admin], "BDD-Env-"+uniqueId())
+						res = createDefaultEnvironment(bdd.Clients[bdd.Admin], "BDD-Env-"+uniqueId())
 
 						res, err = rc.Get("/environments")
 						Expect(err).ShouldNot(HaveOccurred())
@@ -298,7 +293,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 
 					case bdd.Admin:
 						By("admin should see all environments")
-						res = createEnvironment(bdd.Clients[bdd.User], "BDD-Env-"+uniqueId())
+						res = createDefaultEnvironment(bdd.Clients[bdd.User], "BDD-Env-"+uniqueId())
 						bdd.ExtractBody(res, &env)
 						envUserId := int(env["id"].(float64))
 
@@ -328,6 +323,11 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 				})
 
 				It("DELETE /environments/:id", func() {
+					// Our mocks library is not very flexible, so we need this. Make sure mock
+					// expectations are consumed before further adding expectations, or else things
+					// can go boom
+					waitForEnvRunning(rc, env)
+
 					By("should delete the environment")
 					mockEnvDeletion(envName)
 
@@ -348,10 +348,11 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 					switch client {
 					case bdd.User:
 						envName = "BDD-Env-" + uniqueId()
-						res = createEnvironment(rc, envName)
+						res = createDefaultEnvironment(rc, envName)
 						bdd.ExtractBody(res, &env)
 						envId := int(env["id"].(float64))
 
+						waitForEnvRunning(rc, env)
 						mockEnvDeletion(envName)
 
 						rcAdmin := bdd.Clients[bdd.Admin]
@@ -359,7 +360,7 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 						Expect(err).ShouldNot(HaveOccurred())
 						Expect(res).To(HaveHTTPStatus(http.StatusOK))
 					case bdd.Admin:
-						res = createEnvironment(rc, "BDD-Env-"+uniqueId())
+						res = createDefaultEnvironment(rc, "BDD-Env-"+uniqueId())
 						bdd.ExtractBody(res, &env)
 						envId := int(env["id"].(float64))
 
@@ -371,6 +372,30 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 						Fail("Unexpected client. This should not have happened")
 					}
 				})
+
+				// T379366
+				It("DELETE /environments/:id during env creation", func() {
+					//  Wait for default env to be created so we can continue mocking
+					waitForEnvRunning(rc, env)
+
+					By("should succeed even during env creation")
+					envName = "BDD-Env-" + uniqueId()
+					delay := 3
+					res = createEnvironment(rc, envName, &delay)
+					bdd.ExtractBody(res, &env)
+					envId := int(env["id"].(float64))
+
+					mockEnvDeletion(envName)
+					res, err = rc.Delete(fmt.Sprintf("/environments/%d", envId))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusOK))
+
+					By("env should remain deleted")
+					time.Sleep(2 * time.Second)
+					res, err = rc.Get(fmt.Sprintf("/environments/%d", envId))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusGone))
+				})
 			},
 			Entry("when the client is an admin", bdd.Admin),
 			Entry("when the client is a user", bdd.User),
@@ -378,8 +403,12 @@ var _ = Describe("Testing environments", Label("Envs"), func() {
 	})
 })
 
-func createEnvironment(rc *bdd.RestClient, envName string) *http.Response {
-	mockEnvCreation(envName)
+func createDefaultEnvironment(rc *bdd.RestClient, envName string) *http.Response {
+	return createEnvironment(rc, envName, nil)
+}
+
+func createEnvironment(rc *bdd.RestClient, envName string, delay *int) *http.Response {
+	mockEnvCreation(envName, delay)
 
 	body := map[string]any{
 		"name":      envName,
@@ -397,12 +426,26 @@ func createEnvironment(rc *bdd.RestClient, envName string) *http.Response {
 	return res
 }
 
+func waitForEnvRunning(rc *bdd.RestClient, env map[string]any) {
+	Eventually(func() string {
+		envId := int(env["id"].(float64))
+		res, err := rc.Get(fmt.Sprintf("/environments/%d", envId))
+		Expect(err).ShouldNot(HaveOccurred())
+
+		bdd.ExtractBody(res, &env)
+		return env["status"].(string)
+	}).
+		WithTimeout(10 * time.Second).
+		WithPolling(2 * time.Second).
+		Should(Equal("running"))
+}
+
 //////////////////
 // In the various mocking functions below, note that besides returning the values expected by the
 // production code, the recorded calls also ensure mocks are called with expected parameters
 //////////////////
 
-func mockEnvCreation(envName string) {
+func mockEnvCreation(envName string, delay *int) {
 	//In the future we can add some adapter code to inject gomega matchers as custom gomock matchers
 	mocks.HelmWrapperMock.EXPECT().GetRelease(
 		envReleaseMatcher(envName),
@@ -435,7 +478,7 @@ func mockEnvCreation(envName string) {
 
 	mocks.HelmWrapperMock.EXPECT().GetRelease(
 		envReleaseMatcher(envName),
-		gomock.Any(),
+		true,
 	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
 		return &release.Release{
 				Name: relName,
@@ -450,6 +493,10 @@ func mockEnvCreation(envName string) {
 		envReleaseMatcher(envName),
 		true,
 	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		if delay != nil {
+			time.Sleep(time.Duration(*delay) * time.Second)
+		}
+
 		return &release.Release{
 				Name: relName,
 				Info: &release.Info{
