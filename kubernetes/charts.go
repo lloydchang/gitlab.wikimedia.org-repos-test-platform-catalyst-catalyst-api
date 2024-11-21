@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"helm.sh/helm/v3/pkg/chart"
-
 	"github.com/codeclysm/extract/v3"
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gopkg.in/yaml.v3"
+	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
 )
 
@@ -50,12 +50,12 @@ func (cc *KnownCharts) LoadConfigs() error {
 	chCfg, err := os.ReadFile(chCfgPath)
 
 	if err != nil {
-		return err
+		return errors.New(err)
 	}
 
 	err = yaml.Unmarshal(chCfg, cc)
 	if err != nil {
-		return err
+		return errors.New(err)
 	}
 
 	cc.ByName = map[string]*ChartConfig{}
@@ -65,7 +65,7 @@ func (cc *KnownCharts) LoadConfigs() error {
 
 	err = os.MkdirAll(chartsLocation, chartsFileMode)
 	if err != nil {
-		return err
+		return errors.New(err)
 	}
 
 	return nil
@@ -108,12 +108,12 @@ func (chartConfig *ChartConfig) download() (*chart.Chart, error) {
 	chartDir, err := os.MkdirTemp(chartsLocation, "remoteChart")
 	defer os.RemoveAll(chartDir)
 	if err != nil {
-		return nil, err
+		return nil, errors.New(err)
 	}
 
 	matches := projectPathRegex.FindStringSubmatch(chartConfig.GitRepo)
 	if len(matches) < 2 {
-		return nil, fmt.Errorf(
+		return nil, errors.Errorf(
 			"could not parse the repo URL for chart '%s'. Check the chart configuration",
 			chartConfig.Name,
 		)
@@ -130,7 +130,7 @@ func (chartConfig *ChartConfig) download() (*chart.Chart, error) {
 		)
 	resp, err := http.Get(chartQuery)
 	if err != nil {
-		return nil, err
+		return nil, errors.New(err)
 	}
 
 	err = chartConfig.extract(&resp.Body, chartDir)
@@ -155,7 +155,7 @@ func (chartConfig *ChartConfig) extract(chartArchive *io.ReadCloser, dst string)
 	}
 	err := extractor.Gz(context.TODO(), *chartArchive, dst, unwrapChart)
 	if err != nil {
-		return fmt.Errorf(
+		return errors.Errorf(
 			"failed to extract chart '%s' due to: '%w'. Is the chart config correct?",
 			chartConfig.Name,
 			err,

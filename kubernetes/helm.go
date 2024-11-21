@@ -1,12 +1,11 @@
 package kubernetes
 
 import (
-	"fmt"
 	"log"
 	"strings"
 
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-
 	"helm.sh/helm/v3/pkg/release"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -98,7 +97,7 @@ func (hc *HelmClient) getResources(relName string, resourceType string) ([]runti
 		return resources, nil
 	}
 
-	return nil, fmt.Errorf(`no resources of type "%s" found`, resourceType)
+	return nil, errors.Errorf(`no resources of type "%s" found`, resourceType)
 }
 
 func (hc *HelmClient) releaseExists(relName string) bool {

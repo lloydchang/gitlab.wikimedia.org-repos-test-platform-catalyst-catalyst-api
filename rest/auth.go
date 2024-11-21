@@ -2,12 +2,12 @@ package rest
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"regexp"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
@@ -47,7 +47,7 @@ func VerifyAdminToken() {
 func (a *Auth) AuthenticateAdmin(c *gin.Context) {
 	handleReqToken := func(_ uint) {
 		err := catalystError.Unauthorized{
-			Err: fmt.Errorf("Admin access required"),
+			Err: errors.Errorf("Admin access required"),
 		}
 		handleError(c, err)
 	}
@@ -82,7 +82,6 @@ func (a *Auth) authenticate(c *gin.Context, tokenHandler func(uint)) {
 		if _, ok = err.(catalystError.UnknownEntry); ok {
 			handleNonValidToken(c)
 		} else {
-			log.Printf("%v", err)
 			handleError(c, err)
 		}
 		return
@@ -111,7 +110,7 @@ func extractToken(c *gin.Context) (string, bool) {
 
 func handleNonValidToken(c *gin.Context) {
 	err := catalystError.Unauthenticated{
-		Err: fmt.Errorf("Invalid or no ApiToken provided"),
+		Err: errors.Errorf("Invalid or no ApiToken provided"),
 	}
 	handleError(c, err)
 }

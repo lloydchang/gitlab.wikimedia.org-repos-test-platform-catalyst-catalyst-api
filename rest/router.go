@@ -1,12 +1,11 @@
 package rest
 
 import (
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-errors/errors"
 	"github.com/go-playground/validator/v10"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
@@ -220,7 +219,7 @@ func (r *Router) getCharts(c *gin.Context) {
 func (r *Router) getChart(c *gin.Context) {
 	chartName := c.Param("name")
 	if !customValidator.ChartIsKnown(chartName) {
-		err := fmt.Errorf("unknown chart: %s", chartName)
+		err := errors.Errorf("unknown chart: %s", chartName)
 		_ = c.AbortWithError(http.StatusNotFound, err)
 		return
 	}

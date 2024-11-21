@@ -4,8 +4,8 @@ import (
 	"context"
 	"io"
 
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -60,9 +60,17 @@ func (wi *KubeWrapperImp) StreamPodLogs(
 	podName string,
 	options *v1.PodLogOptions,
 ) (io.ReadCloser, error) {
-	return wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.Background())
+	stream, err := wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.Background())
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return stream, nil
 }
 
 func (wi *KubeWrapperImp) GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error) {
-	return wi.client.CoreV1().Pods(namespace).List(context.TODO(), options)
+	pods, err := wi.client.CoreV1().Pods(namespace).List(context.TODO(), options)
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return pods, nil
 }

@@ -1,17 +1,16 @@
 package service
 
 import (
-	"errors"
 	"fmt"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-
+	"github.com/go-errors/errors"
 	"github.com/google/uuid"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"gorm.io/gorm"
 )
 
@@ -67,13 +66,13 @@ func (c *Catalyst) GetEnvironment(id uint) (*model.Environment, error) {
 	env, err := c.repo.GetEnv(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			ue := catalystError.UnknownEntry{Err: fmt.Errorf("environment %d does not exist", id)}
+			ue := catalystError.UnknownEntry{Err: errors.Errorf("environment %d does not exist", id)}
 			return nil, ue
 		}
 		return nil, err
 	}
 	if env.IsDeleted() {
-		de := catalystError.DeletedEntry{Err: fmt.Errorf("environment %s has been deleted", env.Name)}
+		de := catalystError.DeletedEntry{Err: errors.Errorf("environment %s has been deleted", env.Name)}
 		return nil, de
 	}
 	return env, nil
@@ -95,7 +94,7 @@ func (c *Catalyst) CreateEnvironmentAsync(env *model.Environment) error {
 	err := c.repo.SaveModel(env)
 	if err != nil {
 		if persistence.IsDuplicateEntry(err) {
-			de := catalystError.DuplicateEntry{Err: fmt.Errorf("environment %s already exists", env.Name)}
+			de := catalystError.DuplicateEntry{Err: errors.Errorf("environment %s already exists", env.Name)}
 			return de
 		} else {
 			return err
@@ -133,8 +132,8 @@ func (c *Catalyst) DeleteEnvironment(id uint) error {
 
 	_, err = c.helm.DeleteRelease(env.ReleaseName)
 	if err != nil {
-		delErr := fmt.Errorf("failed to delete release %s for environment %s", env.ReleaseName, env.Name)
-		return errors.Join(delErr, err)
+		delErr := errors.Errorf("failed to delete release %s for environment %s", env.ReleaseName, env.Name)
+		return errors.New(errors.Join(delErr, err))
 	}
 	return nil
 }
@@ -206,7 +205,7 @@ func (c *Catalyst) StreamContainerLogs(
 		}
 		if len(pods.Items) == 0 {
 			notifyError(catalystError.UnknownPod{
-				Err: fmt.Errorf("could not find any pods matching label '%s-%s' for environment '%s'",
+				Err: errors.Errorf("could not find any pods matching label '%s-%s' for environment '%s'",
 					env.ReleaseName, name.AppName, env.ReleaseName),
 			})
 			return
@@ -250,7 +249,7 @@ func (c *Catalyst) GetTokens() (*[]model.Token, error) {
 	var tokens []model.Token
 	err := c.repo.Find(&tokens).Error
 	if err != nil {
-		return nil, err
+		return nil, errors.New(err)
 	}
 	return &tokens, nil
 }
@@ -258,7 +257,7 @@ func (c *Catalyst) GetTokens() (*[]model.Token, error) {
 func (c *Catalyst) CreateToken(token *model.Token) (string, error) {
 	baseTokenValue, err := uuid.NewRandom()
 	if err != nil {
-		return "", err
+		return "", errors.New(err)
 	}
 
 	// Persist first so the id is populated
@@ -287,7 +286,7 @@ func (c *Catalyst) GetToken(id uint) (*model.Token, error) {
 	err := c.repo.Get(token, id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			ue := catalystError.UnknownEntry{Err: fmt.Errorf("token %d does not exist", id)}
+			ue := catalystError.UnknownEntry{Err: errors.Errorf("token %d does not exist", id)}
 			return nil, ue
 		}
 		return nil, err

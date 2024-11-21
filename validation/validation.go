@@ -1,13 +1,11 @@
 package validation
 
 import (
-	"fmt"
-
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-
 	"github.com/gin-gonic/gin/binding"
+	"github.com/go-errors/errors"
 	"github.com/go-playground/validator/v10"
 	"github.com/santhosh-tekuri/jsonschema/v5"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
@@ -58,12 +56,12 @@ func (cv *CustomValidations) ValidateEnvParameters(env *model.Environment) (bool
 
 	sch, err := jsonschema.CompileString(env.Chart.Name()+".sch.json", string(env.Chart.Schema))
 	if err != nil {
-		ics := catalystError.InvalidChartSchema{Err: err}
+		ics := catalystError.InvalidChartSchema{Err: errors.New(err)}
 		return false, ics
 	}
 
 	if err = sch.Validate(env.Chart.Values); err != nil {
-		iev := catalystError.InvalidEnvValues{Err: err}
+		iev := catalystError.InvalidEnvValues{Err: errors.New(err)}
 		return false, iev
 	}
 
@@ -76,5 +74,5 @@ func (cv *CustomValidations) knownChart(fl validator.FieldLevel) bool {
 }
 
 func getUnknownChartError(valErr validator.FieldError) error {
-	return fmt.Errorf("unknown chart '%s'", valErr.Value())
+	return errors.Errorf("unknown chart '%s'", valErr.Value())
 }

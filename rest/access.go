@@ -1,10 +1,8 @@
 package rest
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/gin-gonic/gin"
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
 )
@@ -45,7 +43,7 @@ func (a *Access) AuthorizeEnvAccess(c *gin.Context) {
 		return
 	} else {
 		err = catalystError.Unauthorized{
-			Err: fmt.Errorf("You do not have access to environment %d", env.Id),
+			Err: errors.Errorf("You do not have access to environment %d", env.Id),
 		}
 		handleError(c, err)
 	}
@@ -53,7 +51,7 @@ func (a *Access) AuthorizeEnvAccess(c *gin.Context) {
 
 func GetAuthenticatedTokenId(c *gin.Context) (*uint, error) {
 	if currTokenId, ok := c.Get("token.id"); !ok {
-		return nil, errors.New("No authentication happened but was required")
+		return nil, errors.Errorf("No authentication happened but was required")
 	} else {
 		currTokenIdUint := currTokenId.(uint)
 		return &currTokenIdUint, nil

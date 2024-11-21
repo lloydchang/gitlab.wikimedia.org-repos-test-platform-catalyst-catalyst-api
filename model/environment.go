@@ -4,11 +4,10 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-
-	"helm.sh/helm/v3/pkg/chart"
-
 	"gorm.io/gorm"
+	"helm.sh/helm/v3/pkg/chart"
 )
 
 const (
@@ -53,14 +52,14 @@ func (env *Environment) AddChart(chart *chart.Chart) {
 func (env *Environment) UnmarshalJSON(data []byte) error {
 	baseEnv := BaseEnvironment{}
 	if err := json.Unmarshal(data, &baseEnv); err != nil {
-		return err
+		return errors.New(err)
 	}
 	newEnv := Environment{
 		BaseEnvironment: baseEnv,
 	}
 	err := json.Unmarshal(baseEnv.RawValues, &newEnv.Values)
 	if err != nil {
-		return err
+		return errors.New(err)
 	}
 
 	*env = newEnv

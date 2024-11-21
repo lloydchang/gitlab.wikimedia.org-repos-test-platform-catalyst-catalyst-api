@@ -1,8 +1,7 @@
 package persistence
 
 import (
-	"errors"
-
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gorm.io/gorm"
 )
@@ -32,7 +31,7 @@ func NewRepository(db *gorm.DB) (*Repository, error) {
 func (rep *Repository) SaveModel(model Persistable) error {
 	res := rep.Save(model)
 	if res.Error != nil {
-		return res.Error
+		return errors.New(res.Error)
 	}
 	return nil
 }
@@ -40,7 +39,7 @@ func (rep *Repository) SaveModel(model Persistable) error {
 func (rep *Repository) Get(obj Persistable, id uint) error {
 	res := rep.First(&obj, id)
 	if res.Error != nil {
-		return res.Error
+		return errors.New(res.Error)
 	}
 
 	return nil
@@ -49,7 +48,7 @@ func (rep *Repository) Get(obj Persistable, id uint) error {
 func (rep *Repository) DeleteDueToError(model Persistable, originalError error) error {
 	err := rep.Delete(model).Error
 	if err != nil {
-		return errors.Join(err, originalError)
+		return errors.New(errors.Join(err, originalError))
 	} else {
 		return originalError
 	}
@@ -60,7 +59,7 @@ func (rep *Repository) GetEnv(id uint) (*model.Environment, error) {
 	// unscoped queries include soft-deleted entries
 	res := rep.Unscoped().First(&env, id)
 	if res.Error != nil {
-		return nil, res.Error
+		return nil, errors.New(res.Error)
 	}
 	return &env, nil
 }
@@ -69,7 +68,7 @@ func (rep *Repository) GetEnvs() (*[]model.Environment, error) {
 	var envs []model.Environment
 	res := rep.Find(&envs)
 	if res.Error != nil {
-		return nil, res.Error
+		return nil, errors.New(res.Error)
 	}
 	return &envs, nil
 }
@@ -78,7 +77,7 @@ func (rep *Repository) GetEnvsByOwner(ownerId uint) (*[]model.Environment, error
 	var envs []model.Environment
 	res := rep.Find(&envs, "owner_id", ownerId)
 	if res.Error != nil {
-		return nil, res.Error
+		return nil, errors.New(res.Error)
 	}
 	return &envs, nil
 }
@@ -92,7 +91,7 @@ func (rep *Repository) SoftDeleteEnv(env *model.Environment) error {
 	}
 	res := rep.Delete(env)
 	if res.Error != nil {
-		return res.Error
+		return errors.New(res.Error)
 	}
 	return nil
 }

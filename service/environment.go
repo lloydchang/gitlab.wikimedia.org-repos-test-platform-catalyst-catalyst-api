@@ -2,19 +2,18 @@ package service
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log"
-	"runtime/debug"
 	"strconv"
 	"time"
 
-	"gorm.io/gorm/clause"
+	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gorm.io/gorm/clause"
 	"helm.sh/helm/v3/pkg/release"
 )
 
@@ -48,7 +47,7 @@ func MarkAsFailed(repo *persistence.Repository, env *model.Environment, original
 	env.Status = model.EnvFailed
 	errUpd := repo.SaveModel(env)
 	if errUpd != nil {
-		return errors.Join(errUpd, originalError)
+		return errors.New(errors.Join(errUpd, originalError))
 	} else {
 		return originalError
 	}
@@ -66,7 +65,6 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 		// for deployment to complete
 		tErr := es.repo.WithTransaction(func(tRep *persistence.Repository) error {
 			failDueTo := func(err error) error {
-				log.Println(err, "\n", string(debug.Stack()))
 				done = true
 				return MarkAsFailed(tRep, env, nil)
 			}
@@ -94,14 +92,14 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 
 			select {
 			case <-timeout.Done():
-				err = fmt.Errorf("environment '%s' is not available after %d minutes",
+				err = errors.Errorf("environment '%s' is not available after %d minutes",
 					env.Name,
 					int(timeoutDuration.Minutes()),
 				)
 				return failDueTo(err)
 			default:
 				if rel.Info.Status != release.StatusDeployed {
-					err = fmt.Errorf("deployment for environment '%s' failed. Status is '%v'",
+					err = errors.Errorf("deployment for environment '%s' failed. Status is '%v'",
 						env.Name,
 						rel.Info.Status,
 					)
@@ -122,7 +120,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 			return nil
 		})
 		if tErr != nil {
-			log.Println("Transaction canceled: ", tErr, "\n", string(debug.Stack()))
+			log.Println("Transaction canceled:\n", tErr.(catalystError.CatalystError).ErrorStack())
 			done = true
 		}
 

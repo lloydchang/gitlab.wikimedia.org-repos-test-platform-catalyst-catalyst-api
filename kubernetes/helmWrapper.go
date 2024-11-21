@@ -3,6 +3,7 @@ package kubernetes
 import (
 	"os"
 
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart"
@@ -56,7 +57,7 @@ func (wi *HelmWrapperImp) GetRelease(relName string, getResourceInfo bool) (*rel
 	statusClient.ShowResources = getResourceInfo
 	rel, err := statusClient.Run(relName)
 	if err != nil {
-		return nil, err
+		return nil, errors.New(err)
 	}
 	return rel, nil
 }
@@ -69,7 +70,11 @@ func (wi *HelmWrapperImp) InstallRelease(
 	client := action.NewInstall(wi.actionConfig)
 	client.ReleaseName = relName
 	client.Namespace = namespace
-	return client.Run(chart, vals)
+	rel, err := client.Run(chart, vals)
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return rel, nil
 }
 
 func (wi *HelmWrapperImp) UpgradeRelease(
@@ -80,7 +85,11 @@ func (wi *HelmWrapperImp) UpgradeRelease(
 	//TODO: If the release is in an inconsistent state ("pending-install", etc), we need to recover
 	client := action.NewUpgrade(wi.actionConfig)
 	client.Namespace = namespace
-	return client.Run(relName, chart, vals)
+	rel, err := client.Run(relName, chart, vals)
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return rel, nil
 }
 
 func (wi *HelmWrapperImp) UninstallRelease(relName string) (*release.UninstallReleaseResponse, error) {

@@ -1,10 +1,10 @@
 package utils
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"strconv"
+
+	"github.com/go-errors/errors"
 )
 
 func GetEnv(key, def string) string {
@@ -29,7 +29,7 @@ func ParseUint(val any) (uint, error) {
 	valStr := val.(string)
 	val64, err := strconv.ParseUint(valStr, 10, 64)
 	if err != nil {
-		return 0, err
+		return 0, errors.New(err)
 	}
 	return uint(val64), nil
 }
@@ -55,12 +55,12 @@ func Get(val any, indices ...string) (any, error) {
 		case map[string]any:
 			valAtIndex, exists := typedVal[index]
 			if !exists {
-				err := fmt.Errorf(`value "%v" does not contain key "%v"`, typedVal, index)
+				err := errors.Errorf(`value "%v" does not contain key "%v"`, typedVal, index)
 				return nil, err
 			}
 			res = valAtIndex
 		default:
-			err := fmt.Errorf(`value "%v" of type "%T" is not indexable`, typedVal, typedVal)
+			err := errors.Errorf(`value "%v" of type "%T" is not indexable`, typedVal, typedVal)
 			return nil, err
 		}
 	}

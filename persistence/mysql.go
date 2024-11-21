@@ -3,7 +3,7 @@ package persistence
 import (
 	"os"
 
-	mysql "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	gmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"

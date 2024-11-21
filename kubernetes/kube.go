@@ -2,11 +2,11 @@ package kubernetes
 
 import (
 	"bufio"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
 
+	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -58,14 +58,14 @@ func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName strin
 				// container ran to completion, etc.
 				break
 			} else if !*contStatus.Started {
-				return catalystError.ContainerNotStarted{Err: fmt.Errorf("container '%s' not started", containerName)}
+				return catalystError.ContainerNotStarted{Err: errors.Errorf("container '%s' not started", containerName)}
 			} else {
 				break
 			}
 		}
 	}
 	if !foundContainer {
-		return catalystError.UnknownContainer{Err: fmt.Errorf("container '%s' not found in pod '%s'",
+		return catalystError.UnknownContainer{Err: errors.Errorf("container '%s' not found in pod '%s'",
 			containerName, pod.Name)}
 	}
 	stream, err := kc.PodLogStream(pod, containerName, true)
@@ -137,7 +137,7 @@ func formatContainerLogs(logStream io.ReadCloser, containerName string, logChan 
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return err
+		return errors.New(err)
 	}
 	return nil
 }
