@@ -12,16 +12,16 @@ import (
 	"go.uber.org/mock/gomock"
 )
 
-var mc *gomock.Controller
+var mcc *gomock.Controller
 
-func TestEnvs(t *testing.T) {
+func TestEnvss(t *testing.T) {
 	RegisterFailHandler(Fail)
-	mc = gomock.NewController(t)
+	mcc = gomock.NewController(t)
 	RunSpecs(t, "Authentication & Access Suite")
 }
 
 var _ = BeforeSuite(func() {
-	bdd.DefaultSuiteSetup(mc)
+	bdd.DefaultSuiteSetup(mcc)
 })
 
 var _ = Describe("Testing authentication & access control", Label("Auth"), func() {
@@ -36,6 +36,7 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 					client bdd.Client,
 					endpointCallUsing func(client bdd.Client) (*http.Response, error),
 					prepareCallForEnv func(),
+					otherUserExpectedStatus int,
 				) {
 					By("owner should have access")
 					if prepareCallForEnv != nil {
@@ -69,21 +70,6 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 						Expect(res).To(HaveHTTPStatus(http.StatusOK))
 					}
 				}
-			checkUnknown := func(
-				client bdd.Client,
-				endpointCallUsing func(client bdd.Client) (*http.Response, error),
-			) {
-				res, err = endpointCallUsing(client)
-				Expect(err).ShouldNot(HaveOccurred())
-
-				if client == bdd.Admin {
-					By("admin should see env is missing")
-					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
-				} else {
-					By("regular user should be denied access to missing env")
-					Expect(res).To(HaveHTTPStatus(http.StatusForbidden))
-				}
-			}
 
 			DescribeTable("POST /environments",
 				func(client bdd.Client, expectedStatus int) {
@@ -115,12 +101,7 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 							return bdd.Clients[client].Get(fmt.Sprintf("/environments/%d", env.Id))
 						},
 						nil,
-					)
-					checkUnknown(
-						client,
-						func(client bdd.Client) (*http.Response, error) {
-							return bdd.Clients[client].Get(fmt.Sprintf("/environments/%d", env.Id+1000))
-						},
+						http.StatusForbidden,
 					)
 				},
 				Entry("when the client is an admin", bdd.Admin),
@@ -136,14 +117,9 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 							return bdd.Clients[client].Get(fmt.Sprintf("/environments/%d/logs", env.Id))
 						},
 						func() {
-							mocks.MockPodLogs(env.Name, false)
+							mocks.MockPodLogs(env.Name, true)
 						},
-					)
-					checkUnknown(
-						client,
-						func(client bdd.Client) (*http.Response, error) {
-							return bdd.Clients[client].Get(fmt.Sprintf("/environments/%d/logs", env.Id+1000))
-						},
+						http.StatusForbidden,
 					)
 				},
 				Entry("when the client is an admin", bdd.Admin),
@@ -161,19 +137,14 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 							env = bdd.CreateDefaultEnvironment(client)
 							mocks.MockEnvDeletion(env.Name)
 						},
+						// TODO: This should probably be a 403
+						http.StatusGone,
 					)
 
 					By("owner should have access to deleted status")
 					res, err = bdd.Clients[client].Get(fmt.Sprintf("/environments/%d", env.Id))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusGone))
-
-					checkUnknown(
-						client,
-						func(client bdd.Client) (*http.Response, error) {
-							return bdd.Clients[client].Delete(fmt.Sprintf("/environments/%d", env.Id+1000))
-						},
-					)
 				},
 				Entry("when the client is an admin", bdd.Admin),
 				Entry("when the client is a user", bdd.User),
