@@ -2,11 +2,11 @@ package mocks
 
 import (
 	"bytes"
-	"errors"
 	"io"
 	"strings"
 	"time"
 
+	"github.com/go-errors/errors"
 	"go.uber.org/mock/gomock"
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/release"
@@ -16,14 +16,26 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-func MockEnvCreation(envName string, delay *int) {
+// TODO: A builder here for mocks similar to the one for envs in bdd/utils.go would be useful
+
+type EnvMockConfig struct {
+	EnvName         string
+	CreationDelay   *int // Secs
+	FailChartDeploy bool
+}
+
+func MockEnvCreation(config *EnvMockConfig) {
+	if config == nil {
+		return
+	}
+
 	HelmWrapperMock.EXPECT().GetRelease(
-		EnvReleaseMatcher(envName),
+		EnvReleaseMatcher(config.EnvName),
 		gomock.Any(),
 	).Return(nil, errors.New("rel does not exist"))
 
 	HelmWrapperMock.EXPECT().InstallRelease(
-		EnvReleaseMatcher(envName),
+		EnvReleaseMatcher(config.EnvName),
 		gomock.Cond(func(arg any) bool {
 			if chrt, ok := arg.(*chart.Chart); ok {
 				return chrt.Name() == "mediawiki"
@@ -43,50 +55,58 @@ func MockEnvCreation(envName string, delay *int) {
 			}
 		}),
 	).DoAndReturn(func(relName string, _ *chart.Chart, _ map[string]any) (*release.Release, error) {
+		if config.FailChartDeploy {
+			return nil, errors.Errorf(
+				"Oh dang! Chart deploy for env %s failed (as expected)", config.EnvName,
+			)
+		}
+
 		return &release.Release{Name: relName}, nil
 	})
 
-	HelmWrapperMock.EXPECT().GetRelease(
-		EnvReleaseMatcher(envName),
-		true,
-	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
-		return &release.Release{
-				Name: relName,
-				Info: &release.Info{
-					Status: release.StatusDeployed,
-				},
-			},
-			nil
-	})
-
-	HelmWrapperMock.EXPECT().GetRelease(
-		EnvReleaseMatcher(envName),
-		true,
-	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
-		if delay != nil {
-			time.Sleep(time.Duration(*delay) * time.Second)
-		}
-
-		return &release.Release{
-				Name: relName,
-				Info: &release.Info{
-					Resources: map[string][]runtime.Object{
-						"deployment": {&unstructured.Unstructured{
-							Object: map[string]any{
-								"status": map[string]any{
-									"replicas":          1,
-									"availableReplicas": 1,
-								},
-							},
-						}},
+	if !config.FailChartDeploy {
+		HelmWrapperMock.EXPECT().GetRelease(
+			EnvReleaseMatcher(config.EnvName),
+			true,
+		).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+			return &release.Release{
+					Name: relName,
+					Info: &release.Info{
+						Status: release.StatusDeployed,
 					},
 				},
-			},
-			nil
-	})
+				nil
+		})
+
+		HelmWrapperMock.EXPECT().GetRelease(
+			EnvReleaseMatcher(config.EnvName),
+			true,
+		).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+			if config.CreationDelay != nil {
+				time.Sleep(time.Duration(*config.CreationDelay) * time.Second)
+			}
+
+			return &release.Release{
+					Name: relName,
+					Info: &release.Info{
+						Resources: map[string][]runtime.Object{
+							"deployment": {&unstructured.Unstructured{
+								Object: map[string]any{
+									"status": map[string]any{
+										"replicas":          1,
+										"availableReplicas": 1,
+									},
+								},
+							}},
+						},
+					},
+				},
+				nil
+		})
+	}
 }
 
-func MockPodLogs(envName string) {
+func MockPodLogs(envName string, failLogRetrieval bool) {
 	HelmWrapperMock.EXPECT().GetRelease(
 		EnvReleaseMatcher(envName),
 		true,
@@ -141,10 +161,13 @@ func MockPodLogs(envName string) {
 
 	KubeWrapperMock.EXPECT().StreamPodLogs(
 		"cat-env", "logsPod", gomock.Any(),
-	).Return(
-		io.NopCloser(bytes.NewReader([]byte("timestamp text"))),
-		nil,
-	)
+	).DoAndReturn(func(namespace string, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
+		if failLogRetrieval {
+			return nil, errors.Errorf("Oh my! Could not get logs for pod %s (as expected)", podName)
+		} else {
+			return io.NopCloser(bytes.NewReader([]byte("timestamp text"))), nil
+		}
+	})
 }
 
 func MockEnvDeletion(envName string) {

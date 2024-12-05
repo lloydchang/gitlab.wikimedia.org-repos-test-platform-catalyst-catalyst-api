@@ -60,6 +60,9 @@ func ExtractBody(res *http.Response, buf any) {
 	resBody, err := io.ReadAll(res.Body)
 	defer res.Body.Close()
 	Expect(err).ShouldNot(HaveOccurred())
+	if len(resBody) == 0 {
+		return
+	}
 
 	err = json.Unmarshal(resBody, buf)
 	Expect(err).ShouldNot(HaveOccurred())

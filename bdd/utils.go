@@ -18,44 +18,110 @@ type Env struct {
 	Object      map[string]any
 }
 
-func CreateDefaultEnvironment(client Client) (env *Env) {
-	res, env := CreateEnvironment(client, true, nil)
-	Expect(res).To(HaveHTTPStatus(http.StatusAccepted))
+type EnvBuilder struct {
+	*Env
+	body               map[string]any
+	waitForRunning     bool
+	creationMockConfig *mocks.EnvMockConfig
+}
+
+func NewEnvBuilder() (b *EnvBuilder) {
+	b = &EnvBuilder{
+		Env:            new(Env),
+		waitForRunning: true,
+		creationMockConfig: &mocks.EnvMockConfig{
+			FailChartDeploy: false,
+		},
+	}
+	b.Name = "BDD-Env-" + UniqueId()
+	b.creationMockConfig.EnvName = b.Name
 	return
 }
 
-func CreateEnvironment(client Client, waitForRunning bool, delay *int) (res *http.Response, env *Env) {
+func (b *EnvBuilder) WithName(name string) *EnvBuilder {
+	b.Name = name
+	b.creationMockConfig.EnvName = b.Name
+	return b
+}
+
+func (b *EnvBuilder) ShouldWaitForRunningState(wait bool) *EnvBuilder {
+	b.waitForRunning = wait
+	return b
+}
+
+func (b *EnvBuilder) SendBody(body map[string]any) *EnvBuilder {
+	b.body = body
+	return b
+}
+
+func (b *EnvBuilder) MockCallsNotExpected() *EnvBuilder {
+	b.creationMockConfig = nil
+	b.waitForRunning = false
+	return b
+}
+
+func (b *EnvBuilder) ShouldFailWhenDeployingChart() *EnvBuilder {
+	if b.creationMockConfig == nil {
+		return b
+	}
+
+	b.creationMockConfig.FailChartDeploy = true
+	b.waitForRunning = false
+	return b
+}
+
+func (b *EnvBuilder) WithCreationDelay(delay *int) *EnvBuilder {
+	if b.creationMockConfig == nil {
+		return b
+	}
+
+	b.creationMockConfig.CreationDelay = delay
+	return b
+}
+
+func (b *EnvBuilder) CreateUsing(client Client) (*http.Response, *Env) {
 	rc := Clients[client]
-	envName := "BDD-Env-" + UniqueId()
-
-	if client != NoAuth {
-		mocks.MockEnvCreation(envName, delay)
+	if client == NoAuth {
+		b.MockCallsNotExpected()
 	}
 
-	body := map[string]any{
-		"name":      envName,
-		"chartName": "mediawiki",
-		"values": map[string]any{
-			"mediawikiCore": map[string]any{
-				"ingress": "test.catalyst-qte.wmcloud.org",
+	if b.creationMockConfig != nil {
+		mocks.MockEnvCreation(b.creationMockConfig)
+	}
+
+	if b.body == nil {
+		b.body = map[string]any{
+			"name":      b.Name,
+			"chartName": "mediawiki",
+			"values": map[string]any{
+				"mediawikiCore": map[string]any{
+					"ingress": "test.catalyst-qte.wmcloud.org",
+				},
 			},
-		},
+		}
 	}
-	res, err := rc.Post("/environments", body)
+	res, err := rc.Post("/environments", b.body)
 	Expect(err).ShouldNot(HaveOccurred())
-
-	env = &Env{Name: envName}
-	ExtractBody(res, &env.Object)
-
-	if client != NoAuth {
-		env.Id = int(env.Object["id"].(float64))
-		env.ReleaseName = env.Object["releaseName"].(string)
-		if waitForRunning {
-			// Make sure to consume mock expectations
-			WaitForEnvRunning(rc, env)
+	ExtractBody(res, &b.Object)
+	if b.Object != nil {
+		_, isEnvBody := b.Object["id"]
+		if isEnvBody {
+			b.Id = int(b.Object["id"].(float64))
+			b.ReleaseName = b.Object["releaseName"].(string)
 		}
 	}
 
+	if b.waitForRunning {
+		// Make sure to consume mock expectations
+		WaitForEnvRunning(rc, b.Env)
+	}
+
+	return res, b.Env
+}
+
+func CreateDefaultEnvironment(client Client) (env *Env) {
+	res, env := NewEnvBuilder().CreateUsing(client)
+	Expect(res).To(HaveHTTPStatus(http.StatusAccepted))
 	return
 }
 
@@ -67,7 +133,11 @@ func WaitForEnvRunning(rc *RestClient, env *Env) {
 		Expect(err).ShouldNot(HaveOccurred())
 
 		ExtractBody(res, &env.Object)
-		return env.Object["status"].(string)
+		if env.Object != nil && env.Object["status"] != nil {
+			return env.Object["status"].(string)
+		} else {
+			return ""
+		}
 	}).
 		WithTimeout(10 * time.Second).
 		WithPolling(2 * time.Second).

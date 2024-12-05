@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-errors/errors"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/bdd"
@@ -47,7 +48,7 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				})
 
 				It("POST /environments", func() {
-					res, env = bdd.CreateEnvironment(client, false, nil)
+					res, env = bdd.NewEnvBuilder().ShouldWaitForRunningState(false).CreateUsing(client)
 					Expect(res).To(HaveHTTPStatus(http.StatusAccepted))
 
 					By("should return the details for the newly created environment")
@@ -64,6 +65,37 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 
 					By("eventually the environment is running")
 					bdd.WaitForEnvRunning(rc, env)
+				})
+
+				It("POST /environments should fail with", func() {
+					By("400 when the environment name is already in use")
+					res, _ := bdd.NewEnvBuilder().WithName(env.Name).MockCallsNotExpected().
+						CreateUsing(client)
+					Expect(res).To(HaveHTTPStatus(http.StatusBadRequest))
+
+					By("400 when the environment being sent is invalid")
+					res, _ = bdd.NewEnvBuilder().SendBody(
+						map[string]any{"oopsie": "daisy"},
+					).MockCallsNotExpected().CreateUsing(client)
+					Expect(res).To(HaveHTTPStatus(http.StatusBadRequest))
+
+					By("422 when the chart values being sent are invalid")
+					res, _ = bdd.NewEnvBuilder().SendBody(
+						map[string]any{
+							"name":      "LeEnv",
+							"chartName": "mediawiki",
+							"values": map[string]any{
+								"mediawikiCore": map[string]any{
+									"fiddle": "sticks",
+								},
+							},
+						},
+					).MockCallsNotExpected().CreateUsing(client)
+					Expect(res).To(HaveHTTPStatus(http.StatusUnprocessableEntity))
+
+					By("500 when the chart deployment fails")
+					res, _ = bdd.NewEnvBuilder().ShouldFailWhenDeployingChart().CreateUsing(client)
+					Expect(res).To(HaveHTTPStatus(http.StatusInternalServerError))
 				})
 
 				It("GET /environments/:id", func() {
@@ -86,8 +118,10 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 						"mediawikiCore",
 						map[string]any{"ingress": "test.catalyst-qte.wmcloud.org"},
 					))
+				})
 
-					By("should handle an unknown environment correctly")
+				It("GET /environments/:id should fail with", func() {
+					By("400 when the environment does not exist")
 					res, err = rc.Get(fmt.Sprintf("/environments/%d", env.Id+1000))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
@@ -95,7 +129,7 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 
 				It("GET /environments/:id/logs", func() {
 					By("should return the expected pod logs")
-					mocks.MockPodLogs(env.Name)
+					mocks.MockPodLogs(env.Name, false)
 
 					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", env.Id))
 					Expect(err).ShouldNot(HaveOccurred())
@@ -105,11 +139,19 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					bdd.ExtractBody(res, &rlogs)
 					Expect(len(rlogs)).To(BeNumerically("==", 1))
 					Expect(rlogs[0]).To(HaveKeyWithValue("pod", "logsPod"))
+				})
 
-					By("should handle an unknown environment correctly")
+				It("GET /environments/:id/logs should fail with", func() {
+					By("400 when the environment does not exist")
 					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", env.Id+1000))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
+
+					By("500 when the logs cannot be retrieved from the cluster")
+					mocks.MockPodLogs(env.Name, true)
+					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", env.Id))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusInternalServerError))
 				})
 
 				It("GET /environments/:id/logs?stream=logsPod/logsCont", func() {
@@ -129,17 +171,30 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					}
 
 					By("eventually all logs are streamed")
-					mockPodLogsStream(env.ReleaseName, false, 1)
+					mockPodLogsStream(env.ReleaseName, false, 1, false)
 					doRequest()
 
 					By("logs from terminated containers are also returned")
-					mockPodLogsStream(env.ReleaseName, true, 1)
+					mockPodLogsStream(env.ReleaseName, true, 1, false)
 					doRequest()
+				})
+
+				It("GET /environments/:id/logs?stream=logsPod/logsCont should fail with", func() {
+					By("400 when the environment does not exist")
+					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id+1000))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
+
+					By("500 when the logs cannot be retrieved from the cluster")
+					mockPodLogsStream(env.ReleaseName, false, 1, true)
+					res, err := rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusInternalServerError))
 				})
 
 				It("GET /environments/:id/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", func() {
 					By("logs from multiple containers are streamed")
-					mockPodLogsStream(env.ReleaseName, false, 2)
+					mockPodLogsStream(env.ReleaseName, false, 2, false)
 					res, err := rc.Get(fmt.Sprintf(
 						"/environments/%d/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2",
 						env.Id,
@@ -226,7 +281,8 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				It("DELETE /environments/:id during env creation", func() {
 					By("should succeed even during env creation")
 					delay := 3
-					res, env = bdd.CreateEnvironment(client, false, &delay)
+					res, env = bdd.NewEnvBuilder().ShouldWaitForRunningState(false).
+						WithCreationDelay(&delay).CreateUsing(client)
 					Expect(res).To(HaveHTTPStatus(http.StatusAccepted))
 
 					mocks.MockEnvDeletion(env.Name)
@@ -247,7 +303,7 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 	})
 })
 
-func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int) {
+func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int, failLogRetrieval bool) {
 	var startedStatus = true
 	var terminatedState v1.ContainerStateTerminated
 	if isTerminated {
@@ -301,7 +357,10 @@ func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int)
 	mocks.KubeWrapperMock.EXPECT().StreamPodLogs(
 		"cat-env", "logsPod", gomock.Any(),
 	).DoAndReturn(func(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
-		return io.NopCloser(bytes.NewReader([]byte("timestamp text"))),
-			nil
+		if failLogRetrieval {
+			return nil, errors.Errorf("Oh rats! Could not get logs for pod %s (as expected)", podName)
+		} else {
+			return io.NopCloser(bytes.NewReader([]byte("timestamp text"))), nil
+		}
 	}).Times(numContainers)
 }

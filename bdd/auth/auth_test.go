@@ -73,7 +73,7 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 
 			DescribeTable("POST /environments",
 				func(client bdd.Client, expectedStatus int) {
-					res, _ = bdd.CreateEnvironment(client, true, nil)
+					res, _ = bdd.NewEnvBuilder().CreateUsing(client)
 					Expect(res).To(HaveHTTPStatus(expectedStatus))
 				},
 				Entry("when the client is an admin", bdd.Admin, http.StatusAccepted),
@@ -117,7 +117,7 @@ var _ = Describe("Testing authentication & access control", Label("Auth"), func(
 							return bdd.Clients[client].Get(fmt.Sprintf("/environments/%d/logs", env.Id))
 						},
 						func() {
-							mocks.MockPodLogs(env.Name)
+							mocks.MockPodLogs(env.Name, false)
 						},
 						http.StatusForbidden,
 					)
