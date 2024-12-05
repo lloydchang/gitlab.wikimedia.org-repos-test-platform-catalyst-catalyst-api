@@ -121,7 +121,7 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id should fail with", func() {
-					By("400 when the environment does not exist")
+					By("404 when the environment does not exist")
 					res, err = rc.Get(fmt.Sprintf("/environments/%d", env.Id+1000))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
@@ -142,7 +142,7 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id/logs should fail with", func() {
-					By("400 when the environment does not exist")
+					By("404 when the environment does not exist")
 					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", env.Id+1000))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
@@ -180,7 +180,7 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id/logs?stream=logsPod/logsCont should fail with", func() {
-					By("400 when the environment does not exist")
+					By("404 when the environment does not exist")
 					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id+1000))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
@@ -270,8 +270,10 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					res, err = rc.Get(fmt.Sprintf("/environments/%d", env.Id))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusGone))
+				})
 
-					By("should handle an unknown environment correctly")
+				It("DELETE /environments/:id should fail with", func() {
+					By("404 when the environment does not exist")
 					res, err = rc.Delete(fmt.Sprintf("/environments/%d", env.Id+1000))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
