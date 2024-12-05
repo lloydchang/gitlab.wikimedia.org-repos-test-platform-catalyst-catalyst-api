@@ -63,6 +63,9 @@ func (c *Catalyst) GetEnvironmentsByOwner(ownerId uint) (*[]model.Environment, e
 }
 
 func (c *Catalyst) GetEnvironment(id uint) (*model.Environment, error) {
+	return c.GetEnvironmentDeleted(id, false)
+}
+func (c *Catalyst) GetEnvironmentDeleted(id uint, ifDeleted bool) (*model.Environment, error) {
 	env, err := c.repo.GetEnv(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -73,6 +76,9 @@ func (c *Catalyst) GetEnvironment(id uint) (*model.Environment, error) {
 	}
 	if env.IsDeleted() {
 		de := catalystError.DeletedEntry{Err: errors.Errorf("environment %s has been deleted", env.Name)}
+		if ifDeleted {
+			return env, de
+		}
 		return nil, de
 	}
 	return env, nil

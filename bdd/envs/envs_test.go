@@ -120,13 +120,6 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					))
 				})
 
-				It("GET /environments/:id should fail with", func() {
-					By("404 when the environment does not exist")
-					res, err = rc.Get(fmt.Sprintf("/environments/%d", env.Id+1000))
-					Expect(err).ShouldNot(HaveOccurred())
-					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
-				})
-
 				It("GET /environments/:id/logs", func() {
 					By("should return the expected pod logs")
 					mocks.MockPodLogs(env.Name, false)
@@ -142,11 +135,6 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id/logs should fail with", func() {
-					By("404 when the environment does not exist")
-					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", env.Id+1000))
-					Expect(err).ShouldNot(HaveOccurred())
-					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
-
 					By("500 when the logs cannot be retrieved from the cluster")
 					mocks.MockPodLogs(env.Name, true)
 					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs", env.Id))
@@ -180,11 +168,6 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				})
 
 				It("GET /environments/:id/logs?stream=logsPod/logsCont should fail with", func() {
-					By("404 when the environment does not exist")
-					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id+1000))
-					Expect(err).ShouldNot(HaveOccurred())
-					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
-
 					By("500 when the logs cannot be retrieved from the cluster")
 					mockPodLogsStream(env.ReleaseName, false, 1, true)
 					res, err := rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id))
@@ -270,13 +253,6 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					res, err = rc.Get(fmt.Sprintf("/environments/%d", env.Id))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusGone))
-				})
-
-				It("DELETE /environments/:id should fail with", func() {
-					By("404 when the environment does not exist")
-					res, err = rc.Delete(fmt.Sprintf("/environments/%d", env.Id+1000))
-					Expect(err).ShouldNot(HaveOccurred())
-					Expect(res).To(HaveHTTPStatus(http.StatusNotFound))
 				})
 
 				// T379366

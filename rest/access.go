@@ -33,17 +33,14 @@ func (a *Access) AuthorizeEnvAccess(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	env, err := a.ct.GetEnvironment(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-
-	if env.OwnerId != nil && *currTokenId == *env.OwnerId {
-		return
+	env, envErr := a.ct.GetEnvironmentDeleted(id, true)
+	if env != nil && env.OwnerId != nil && *currTokenId == *env.OwnerId {
+		if envErr != nil {
+			handleError(c, err)
+		}
 	} else {
 		err = catalystError.Unauthorized{
-			Err: errors.Errorf("You do not have access to environment %d", env.Id),
+			Err: errors.Errorf("No access to environment %d", id),
 		}
 		handleError(c, err)
 	}
