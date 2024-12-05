@@ -56,13 +56,13 @@ func (hc *HelmClient) DeployChart(env *model.Environment) error {
 	}
 
 	if hc.releaseExists(env.ReleaseName) {
-		rel, err := hc.helmWrapper.UpgradeRelease(env.ReleaseName, env.Chart, env.Chart.Values)
+		rel, err := hc.helmWrapper.UpgradeRelease(env.ReleaseName, env.Chart, env.Values())
 		if err != nil {
 			return err
 		}
 		log.Printf(`Updated release "%s" for chart "%s"`, rel.Name, env.ChartName)
 	} else {
-		rel, err := hc.helmWrapper.InstallRelease(env.ReleaseName, env.Chart, env.Chart.Values)
+		rel, err := hc.helmWrapper.InstallRelease(env.ReleaseName, env.Chart, env.Values())
 		if err != nil {
 			return err
 		}

@@ -19,8 +19,8 @@ const (
 
 type Environment struct {
 	BaseEnvironment
-	Values map[string]any `json:"-" gorm:"-"`
-	Chart  *chart.Chart   `json:"-" gorm:"-"`
+	RequestOverrides map[string]any `json:"-" gorm:"-"`
+	Chart            *chart.Chart   `json:"-" gorm:"-"`
 }
 
 type BaseEnvironment struct {
@@ -43,10 +43,17 @@ func (env *Environment) IsDeleted() bool {
 
 func (env *Environment) AddChart(chart *chart.Chart) {
 	// Apply overrides from environment to the chart values
-	if len(env.Values) > 0 {
-		utils.DeepMerge(chart.Values, env.Values)
+	if len(env.RequestOverrides) > 0 {
+		utils.DeepMerge(chart.Values, env.RequestOverrides)
 	}
 	env.Chart = chart
+}
+
+func (env *Environment) Values() map[string]any {
+	if env.Chart == nil {
+		return make(map[string]any)
+	}
+	return env.Chart.Values
 }
 
 func (env *Environment) UnmarshalJSON(data []byte) error {
@@ -57,7 +64,7 @@ func (env *Environment) UnmarshalJSON(data []byte) error {
 	newEnv := Environment{
 		BaseEnvironment: baseEnv,
 	}
-	err := json.Unmarshal(baseEnv.RawValues, &newEnv.Values)
+	err := json.Unmarshal(baseEnv.RawValues, &newEnv.RequestOverrides)
 	if err != nil {
 		return errors.New(err)
 	}

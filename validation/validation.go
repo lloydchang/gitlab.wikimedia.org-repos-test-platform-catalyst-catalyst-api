@@ -60,7 +60,7 @@ func (cv *CustomValidations) ValidateEnvParameters(env *model.Environment) (bool
 		return false, ics
 	}
 
-	if err = sch.Validate(env.Chart.Values); err != nil {
+	if err = sch.Validate(env.Values()); err != nil {
 		iev := catalystError.InvalidEnvValues{Err: errors.New(err)}
 		return false, iev
 	}
