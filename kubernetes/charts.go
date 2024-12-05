@@ -46,11 +46,17 @@ type ChartDetails struct {
 }
 
 func (cc *KnownCharts) LoadConfigs() error {
-	chCfgPath := utils.GetEnv("CHARTS_CONFIG_LOCATION", "charts.yaml")
-	chCfg, err := os.ReadFile(chCfgPath)
-
-	if err != nil {
-		return errors.New(err)
+	var chCfg []byte
+	var err error
+	chCfgOverride := utils.GetEnv("CHARTS_CONFIG_OVERRIDE", "")
+	if chCfgOverride != "" {
+		chCfg = []byte(utils.GetEnv("CHARTS_CONFIG_OVERRIDE", ""))
+	} else {
+		chCfgPath := utils.GetEnv("CHARTS_CONFIG_LOCATION", "charts.yaml")
+		chCfg, err = os.ReadFile(chCfgPath)
+		if err != nil {
+			return errors.New(err)
+		}
 	}
 
 	err = yaml.Unmarshal(chCfg, cc)
