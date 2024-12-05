@@ -3,6 +3,8 @@ package persistence
 import (
 	"os"
 
+	"github.com/go-errors/errors"
+
 	"github.com/go-sql-driver/mysql"
 	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
 	gmysql "gorm.io/driver/mysql"
@@ -35,5 +37,8 @@ func IsDuplicateEntry(err error) bool {
 }
 
 func getMySQLErrorCode(err error) uint16 {
+	if werr, ok := err.(*errors.Error); ok {
+		err = errors.Unwrap(werr)
+	}
 	return err.(*mysql.MySQLError).Number
 }
