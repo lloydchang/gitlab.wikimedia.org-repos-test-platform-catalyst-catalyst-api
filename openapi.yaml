@@ -4,7 +4,7 @@ info:
   version: 0.0.0
   description: Deploy (mediawiki) Helm charts for CI and testing
 servers:
-  - url: "https://api.catalyst.wmcloud.org/"
+  - url: "https://api.catalyst.wmcloud.org/api"
 security:
   - ApiTokenAuth: []
 paths:
