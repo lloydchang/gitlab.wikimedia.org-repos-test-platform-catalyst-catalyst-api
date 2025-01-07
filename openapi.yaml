@@ -6,7 +6,7 @@ info:
 servers:
   - url: "https://catalyst-api.wmcloud.org/"
 security:
-  - ApiKeyAuth: []
+  - ApiTokenAuth: []
 paths:
   /charts:
     get:
@@ -287,11 +287,11 @@ paths:
 
 components:
   securitySchemes:
-    ApiKeyAuth:
+    ApiTokenAuth:
       type: apiKey
       in: header
       name: Authorization
-      description: "Expected format for the API key is 'ApiKey your-api-key'"
+      description: "Expected format for the API key is 'ApiToken your-api-key'"
   schemas:
     Chart:
       type: object
