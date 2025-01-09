@@ -1,5 +1,8 @@
 ci_access:
   projects:
     - id: repos/qte/catalyst/catalyst-api
+      protected_branches_only: true
     - id: repos/qte/catalyst/patchdemo
+      protected_branches_only: true
     - id: repos/qte/catalyst/wiki-repos-pool
+      protected_branches_only: true
