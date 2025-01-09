@@ -2,3 +2,4 @@ ci_access:
   projects:
     - id: repos/qte/catalyst/catalyst-api
     - id: repos/qte/catalyst/patchdemo
+    - id: repos/qte/catalyst/wiki-repos-pool
