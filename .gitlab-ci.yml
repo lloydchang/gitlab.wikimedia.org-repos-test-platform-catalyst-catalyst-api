@@ -70,7 +70,7 @@ deploy-staging:
   tags:
     - trusted
   script:
-    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
+    - kubectl config use-context repos/test-platform/catalyst/catalyst-api:api-deploy-agent
     - helm repo add bitnami https://charts.bitnami.com/bitnami
     - |
       helm upgrade --install --dependency-update --wait --namespace control-plane-staging --create-namespace --wait-for-jobs \
@@ -94,7 +94,7 @@ deploy-production:
   tags:
     - trusted
   script:
-    - kubectl config use-context repos/qte/catalyst/catalyst-api:api-deploy-agent
+    - kubectl config use-context repos/test-platform/catalyst/catalyst-api:api-deploy-agent
     - helm repo add bitnami https://charts.bitnami.com/bitnami
     - |
       helm upgrade --install --dependency-update --wait --namespace control-plane --create-namespace --wait-for-jobs \

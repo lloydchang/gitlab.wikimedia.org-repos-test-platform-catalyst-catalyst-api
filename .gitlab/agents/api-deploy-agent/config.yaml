@@ -1,8 +1,8 @@
 ci_access:
   projects:
-    - id: repos/qte/catalyst/catalyst-api
+    - id: repos/test-platform/catalyst/catalyst-api
       protected_branches_only: true
-    - id: repos/qte/catalyst/patchdemo
+    - id: repos/test-platform/catalyst/patchdemo
       protected_branches_only: true
-    - id: repos/qte/catalyst/wiki-repos-pool
+    - id: repos/test-platform/catalyst/wiki-repos-pool
       protected_branches_only: true
