@@ -2,7 +2,7 @@ package persistence
 
 import (
 	"github.com/go-errors/errors"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
 	"gorm.io/gorm"
 )
 

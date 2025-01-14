@@ -1,7 +1,7 @@
 .PHONY: test
 SHELL := /bin/bash
 VERSION = $(shell cat VERSION)
-PACKAGE := gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api
+PACKAGE := gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api
 TEST_DB_USER ?= root
 TEST_DB_PASS ?= supersecret
 TEST_DB_HOST ?= localhost

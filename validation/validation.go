@@ -5,11 +5,11 @@ import (
 	"github.com/go-errors/errors"
 	"github.com/go-playground/validator/v10"
 	"github.com/santhosh-tekuri/jsonschema/v5"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/service"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 )
 
 const KnownChart = "knownchart"

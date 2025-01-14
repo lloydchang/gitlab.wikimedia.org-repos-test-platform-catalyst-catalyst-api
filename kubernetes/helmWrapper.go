@@ -4,7 +4,7 @@ import (
 	"os"
 
 	"github.com/go-errors/errors"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/cli"

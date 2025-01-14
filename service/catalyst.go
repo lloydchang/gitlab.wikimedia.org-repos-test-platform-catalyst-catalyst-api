@@ -5,12 +5,12 @@ import (
 
 	"github.com/go-errors/errors"
 	"github.com/google/uuid"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/crypto"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/persistence"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 	"gorm.io/gorm"
 )
 

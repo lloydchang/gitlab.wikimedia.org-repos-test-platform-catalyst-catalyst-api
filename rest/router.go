@@ -7,12 +7,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-errors/errors"
 	"github.com/go-playground/validator/v10"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/validation"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/crypto"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/service"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/validation"
 )
 
 var customValidator *validation.CustomValidations

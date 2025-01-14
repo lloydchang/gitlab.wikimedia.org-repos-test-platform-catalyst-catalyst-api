@@ -308,7 +308,7 @@ components:
         gitRepo:
           type: string
           description: "URL to the git repo for the chart"
-          example: "https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts"
+          example: "https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts"
         directory:
           type: string
           description: "path in the chart repo where chart lives"

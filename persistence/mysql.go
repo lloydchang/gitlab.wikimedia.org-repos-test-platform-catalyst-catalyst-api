@@ -6,7 +6,7 @@ import (
 	"github.com/go-errors/errors"
 
 	"github.com/go-sql-driver/mysql"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 	gmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"

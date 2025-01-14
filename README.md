@@ -1,6 +1,6 @@
 # API backend for the Catalyst project
 
-https://gitlab.wikimedia.org/repos/qte/catalyst
+https://gitlab.wikimedia.org/repos/test-platform/catalyst
 
 ## Local development 
 

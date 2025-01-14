@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/go-errors/errors"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/model"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
 	"helm.sh/helm/v3/pkg/release"
 	"k8s.io/apimachinery/pkg/runtime"
 )

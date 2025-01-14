@@ -1,4 +1,4 @@
-module gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api
+module gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api
 
 go 1.23.2
 

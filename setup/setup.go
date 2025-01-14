@@ -1,12 +1,12 @@
 package setup
 
 import (
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/crypto"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/persistence"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/rest"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/crypto"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/persistence"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/rest"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/service"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 )
 
 type Singletons struct {

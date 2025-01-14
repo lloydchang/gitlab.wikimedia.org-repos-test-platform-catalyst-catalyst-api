@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/bdd/mocks"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/bdd/mocks"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"

@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-errors/errors"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/catalystError"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/service"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/service"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 )
 
 func parseIdParam(c *gin.Context) (uint, error) {

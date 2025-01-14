@@ -7,7 +7,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/bdd"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/bdd"
 	"go.uber.org/mock/gomock"
 )
 
@@ -40,13 +40,13 @@ var _ = Describe("Testing charts with no auth", Label("Charts"), func() {
 						{
 							"name": "mediawiki",
 							"description": "mediawiki and extensions",
-							"gitRepo": "https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts",
+							"gitRepo": "https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts",
 							"directory": "mediawiki"
 						},
 						{
 							"name": "someChart",
 							"description": "a chart and then some",
-							"gitRepo": "https://gitlab.wikimedia.org/repos/qte/catalyst/nopes",
+							"gitRepo": "https://gitlab.wikimedia.org/repos/test-platform/catalyst/nopes",
 							"directory": ""
 						}
 					]
@@ -67,7 +67,7 @@ var _ = Describe("Testing charts with no auth", Label("Charts"), func() {
 				Expect(chart).To(SatisfyAll(
 					HaveKeyWithValue("name", "mediawiki"),
 					HaveKeyWithValue("description", "mediawiki and extensions"),
-					HaveKeyWithValue("gitRepo", "https://gitlab.wikimedia.org/repos/qte/catalyst/ci-charts"),
+					HaveKeyWithValue("gitRepo", "https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts"),
 					HaveKeyWithValue("directory", "mediawiki"),
 					HaveKey("defaultValues"),
 				))

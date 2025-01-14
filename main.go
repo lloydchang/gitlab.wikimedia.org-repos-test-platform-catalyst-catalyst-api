@@ -3,9 +3,9 @@ package main
 import (
 	"os/user"
 
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/kubernetes"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/setup"
-	"gitlab.wikimedia.org/repos/qte/catalyst/catalyst-api/utils"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/setup"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 )
 
 var Singletons *setup.Singletons
