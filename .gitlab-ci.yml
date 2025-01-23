@@ -77,6 +77,7 @@ deploy-staging:
         catalyst-api-staging ./helm/catalyst-api \
         --set image.tag=${CI_COMMIT_SHORT_SHA} --set ingress.hostname=staging-api.catalyst.wmcloud.org \
         --set mariadb.auth.username=${DB_USER} \
+        --set mariadb.auth.rootPassword=${DB_ROOT_PASS} \
         --set mariadb.auth.password=${DB_PASS} \
         --set app.adminToken=${ADMIN_TOKEN} \
         --set app.b64Kubeconfig=$(echo "${KUBECONFIG_CONTENTS}" | base64 -w0) \
@@ -101,6 +102,7 @@ deploy-production:
         catalyst-api ./helm/catalyst-api \
         --set image.tag=${CI_COMMIT_SHORT_SHA} --set ingress.hostname=api.catalyst.wmcloud.org \
         --set mariadb.auth.username=${DB_USER} \
+        --set mariadb.auth.rootPassword=${DB_ROOT_PASS} \
         --set mariadb.auth.password=${DB_PASS} \
         --set app.adminToken=${ADMIN_TOKEN} \
         --set app.b64Kubeconfig=$(echo "${KUBECONFIG_CONTENTS}" | base64 -w0)
