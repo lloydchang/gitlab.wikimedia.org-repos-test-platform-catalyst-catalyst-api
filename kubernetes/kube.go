@@ -8,7 +8,8 @@ import (
 
 	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
-	v1 "k8s.io/api/core/v1"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -38,10 +39,10 @@ func NewKubernetesClient(kubeWrapper KubeClientWrapper) *KubernetesClient {
 	return client
 }
 
-func (kc *KubernetesClient) PodLogStream(pod *v1.Pod, containerName string, follow bool) (io.ReadCloser, error) {
-	var podLogOptions v1.PodLogOptions
+func (kc *KubernetesClient) PodLogStream(pod *corev1.Pod, containerName string, follow bool) (io.ReadCloser, error) {
+	var podLogOptions corev1.PodLogOptions
 
-	podLogOptions = v1.PodLogOptions{
+	podLogOptions = corev1.PodLogOptions{
 		Container:  containerName,
 		Follow:     follow,
 		Timestamps: true,
@@ -49,7 +50,7 @@ func (kc *KubernetesClient) PodLogStream(pod *v1.Pod, containerName string, foll
 	return kc.kubeWrapper.StreamPodLogs(namespace, pod.Name, &podLogOptions)
 }
 
-func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName string, logChan chan PodContainerLogs) error {
+func (kc *KubernetesClient) StreamContainerLogs(pod *corev1.Pod, containerName string, logChan chan PodContainerLogs) error {
 	foundContainer := false
 	for _, contStatus := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
 		if contStatus.Name == containerName {
@@ -82,7 +83,7 @@ func (kc *KubernetesClient) StreamContainerLogs(pod *v1.Pod, containerName strin
 	return nil
 }
 
-func (kc *KubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
+func (kc *KubernetesClient) GetPods(labelSelector string) (*corev1.PodList, error) {
 	pods, err := kc.kubeWrapper.GetPods(namespace, metav1.ListOptions{
 		LabelSelector: labelSelector,
 	})
@@ -92,7 +93,7 @@ func (kc *KubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
 	return pods, err
 }
 
-func (kc *KubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
+func (kc *KubernetesClient) GetLogs(pod *corev1.Pod) ([]PodLogs, error) {
 	var logs []PodLogs
 	var err error
 	var readyContainers []string
@@ -127,6 +128,19 @@ func (kc *KubernetesClient) GetLogs(pod *v1.Pod) ([]PodLogs, error) {
 	return logs, nil
 }
 
+// TODO: The deployment info can already be gathered from the Helm release, this is not needed
+func (kc *KubernetesClient) GetDeploy(deployName string) (*appsv1.Deployment, error) {
+	return kc.kubeWrapper.GetDeployment(namespace, deployName)
+}
+
+func (kc *KubernetesClient) RefreshDeploy(deployName string) error {
+	return kc.kubeWrapper.RestartDeployment(namespace, deployName)
+}
+
+func (kc *KubernetesClient) ExecCmd(podName string, cmd []string) error {
+	return kc.kubeWrapper.ExecCmd(namespace, podName, cmd)
+}
+
 func formatContainerLogs(logStream io.ReadCloser, containerName string, logChan chan PodContainerLogs) error {
 	scanner := bufio.NewScanner(logStream)
 	for scanner.Scan() {
@@ -142,7 +156,7 @@ func formatContainerLogs(logStream io.ReadCloser, containerName string, logChan 
 	return nil
 }
 
-func formatPodlogs(podLogs io.ReadCloser, containerName string, logs []PodLogs, pod *v1.Pod) ([]PodLogs, error) {
+func formatPodlogs(podLogs io.ReadCloser, containerName string, logs []PodLogs, pod *corev1.Pod) ([]PodLogs, error) {
 	logChan := make(chan PodContainerLogs)
 	errChan := make(chan error)
 

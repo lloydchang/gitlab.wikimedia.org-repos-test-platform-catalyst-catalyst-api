@@ -84,6 +84,11 @@ func (hc *HelmClient) DeleteRelease(relName string) (*release.UninstallReleaseRe
 	return uninstallRel, nil
 }
 
+func (hc *HelmClient) RefreshRelease(env *model.Environment) error {
+	_, err := hc.helmWrapper.UpgradeRelease(env.ReleaseName, env.Chart, env.Values())
+	return err
+}
+
 func (hc *HelmClient) getResources(relName string, resourceType string) ([]runtime.Object, error) {
 	rel, err := hc.GetRelease(relName, true)
 	if err != nil {

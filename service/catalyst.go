@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/go-errors/errors"
@@ -141,6 +142,90 @@ func (c *Catalyst) DeleteEnvironment(id uint) error {
 		delErr := errors.Errorf("failed to delete release %s for environment %s", env.ReleaseName, env.Name)
 		return errors.New(errors.Join(delErr, err))
 	}
+	return nil
+}
+
+// TODO: This doesn't go here
+type BaseData struct {
+	RawValues json.RawMessage `json:"values" binding:"required"`
+}
+type RefreshData struct {
+	BaseData
+	Values map[string]any `json:"-"`
+}
+
+func (refData *RefreshData) UnmarshalJSON(data []byte) error {
+	baseData := BaseData{}
+	if err := json.Unmarshal(data, &baseData); err != nil {
+		return errors.New(err)
+	}
+	refreshData := RefreshData{
+		BaseData: baseData,
+	}
+	err := json.Unmarshal(refreshData.RawValues, &refreshData.Values)
+	if err != nil {
+		return errors.New(err)
+	}
+
+	*refData = refreshData
+	return nil
+}
+
+// TODO: refresh while env being created
+// TODO: update chart values (versions?)
+// TODO: "refreshing" state in DB + waiting for "running"
+// TODO: reading an env from the DB should give you a fully populated env
+func (c *Catalyst) RefreshEnvironment(id uint, refData *RefreshData) error {
+	env, err := c.GetEnvironment(id)
+	if err != nil {
+		return err
+	}
+	err = json.Unmarshal(env.RawValues, &env.RequestOverrides)
+	if err != nil {
+		return errors.New(err)
+	}
+
+	chartConfig := c.chrts.ByName[env.ChartName]
+	chrt, err := chartConfig.LoadInstance(true)
+	if err != nil {
+		return err
+	}
+	env.AddChart(chrt)
+	utils.DeepMerge(env.Chart.Values, refData.Values)
+
+	pods, err := c.k8s.GetPods(fmt.Sprintf("app=%s-mediawiki", env.ReleaseName))
+	if err != nil {
+		refErr := errors.Errorf("failed to find environment %s to refresh", env.Name)
+		return errors.New(errors.Join(refErr, err))
+	}
+
+	for _, pod := range pods.Items {
+		//TODO: Investigate other options to tell the env it's being refreshed
+		err = c.k8s.ExecCmd(pod.Name, []string{"/bin/sh", "-c", "touch /var/www/html/refreshing"})
+		if err != nil {
+			refErr := errors.Errorf("failed to mark environment %s for refresh", env.Name)
+			return errors.New(errors.Join(refErr, err))
+		}
+	}
+
+	err = c.helm.RefreshRelease(env)
+	if err != nil {
+		refErr := errors.Errorf("failed to refresh environment %s", env.Name)
+		return errors.New(errors.Join(refErr, err))
+	}
+
+	deployName := fmt.Sprintf("%s-mediawiki", env.ReleaseName)
+	deploy, err := c.k8s.GetDeploy(deployName)
+	if err != nil {
+		refErr := errors.Errorf("failed to verify refresh of environment %s", env.Name)
+		return errors.New(errors.Join(refErr, err))
+	}
+
+	// In case no update was triggered by Helm. See note in the ci-chart
+	if deploy.Status.Replicas == deploy.Status.AvailableReplicas {
+		return c.k8s.RefreshDeploy(deployName)
+	}
+
 	return nil
 }
 

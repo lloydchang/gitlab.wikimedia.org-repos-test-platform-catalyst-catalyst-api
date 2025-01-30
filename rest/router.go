@@ -73,6 +73,7 @@ func (r *Router) setUpRouter() *gin.Engine {
 	environments.POST("", r.createEnv)
 	environments.GET("/:id", r.access.AuthorizeEnvAccess, r.getEnv)
 	environments.DELETE("/:id", r.access.AuthorizeEnvAccess, r.delEnv)
+	environments.POST("/:id/refresh", r.access.AuthorizeEnvAccess, r.refreshEnv)
 	environments.GET("/:id/logs", r.access.AuthorizeEnvAccess, r.getEnvLogs)
 
 	apiTokens := api.Group("/apiTokens")
@@ -143,6 +144,26 @@ func (r *Router) delEnv(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, "Environment successfully deleted")
+}
+
+func (r *Router) refreshEnv(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	var refData service.RefreshData
+	if err := c.BindJSON(&refData); err != nil {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
+
+	err = r.ct.RefreshEnvironment(id, &refData)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, "Environment successfully refreshed")
 }
 
 func (r *Router) getEnvs(c *gin.Context) {
