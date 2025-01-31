@@ -36,6 +36,7 @@ type ChartConfig struct {
 	Name             string         `json:"name"`
 	Description      string         `json:"description"`
 	GitRepo          string         `yaml:"gitRepo" json:"gitRepo"`
+	Ref              string         `yaml:"ref" json:"ref"`
 	Directory        string         `json:"directory"`
 	CatalystDefaults map[string]any `yaml:"catalystDefaults" json:"catalystDefaults,omitempty"`
 }
@@ -127,10 +128,11 @@ func (chartConfig *ChartConfig) download() (*chart.Chart, error) {
 	trimmedRemoteDir := strings.TrimSpace(chartConfig.Directory)
 	chartQuery :=
 		fmt.Sprintf(
-			"%s/api/v4/projects/%s/repository/archive.tar.gz?path=%s",
+			"%s/api/v4/projects/%s/repository/archive.tar.gz?path=%s&sha=%s",
 			gitlabUrl,
 			projectPath,
 			trimmedRemoteDir,
+			chartConfig.Ref,
 		)
 	resp, err := http.Get(chartQuery)
 	if err != nil {

@@ -13,6 +13,7 @@ build:
             - "go.mod"
             - "go.sum"
             - .pipeline/blubber.yaml
+            - charts.yaml
 
 profiles:
   - name: debug

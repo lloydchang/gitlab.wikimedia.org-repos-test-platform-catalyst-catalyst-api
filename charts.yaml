@@ -5,6 +5,7 @@ charts:
   - name: mediawiki
     description: "mediawiki and extensions"
     gitRepo: https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts
+    ref: main
     directory: mediawiki
     catalystDefaults:
       caches:
@@ -17,6 +18,7 @@ charts:
   - name: wikifunctions
     description: "mediawiki plus wikilambda"
     gitRepo: https://gitlab.wikimedia.org/repos/abstract-wiki/aw-ci-chart
+    ref: main
     catalystDefaults:
       functionEvaluator:
         enableAppArmor: false

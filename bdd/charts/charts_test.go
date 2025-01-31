@@ -41,12 +41,14 @@ var _ = Describe("Testing charts with no auth", Label("Charts"), func() {
 							"name": "mediawiki",
 							"description": "mediawiki and extensions",
 							"gitRepo": "https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts",
+							"ref": "main",
 							"directory": "mediawiki"
 						},
 						{
 							"name": "someChart",
 							"description": "a chart and then some",
 							"gitRepo": "https://gitlab.wikimedia.org/repos/test-platform/catalyst/nopes",
+							"ref": "main",
 							"directory": ""
 						}
 					]
