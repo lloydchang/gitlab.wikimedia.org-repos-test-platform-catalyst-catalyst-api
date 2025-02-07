@@ -1,9 +1,15 @@
 # List of charts known by Catalyst
+# `catalystDefaults` applies the specified values to the chart by default. They can be overridden by
+# a client in its API call
 charts:
   - name: mediawiki
     description: "mediawiki and extensions"
     gitRepo: https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts
     directory: mediawiki
+    catalystDefaults:
+      reposCache:
+        use: true
+        wikiRepos: /mnt/k3s-data/wiki-repos
   - name: wikifunctions
     description: "mediawiki plus wikilambda"
     gitRepo: https://gitlab.wikimedia.org/repos/abstract-wiki/aw-ci-chart
