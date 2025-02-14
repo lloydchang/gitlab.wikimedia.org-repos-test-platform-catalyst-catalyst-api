@@ -6,13 +6,22 @@ build:
   artifacts:
     - image: catalyst
       custom:
-        buildCommand: docker buildx build -f .pipeline/blubber.yaml --target {{if .APP_DEBUG}}debug{{else}}production{{end}} -t $IMAGE .
+        buildCommand: docker buildx build -f .pipeline/blubber.yaml --target production -t $IMAGE .
         dependencies:
           paths:
             - "**/*.go"
             - "go.mod"
             - "go.sum"
             - .pipeline/blubber.yaml
+
+profiles:
+  - name: debug
+    build:
+      artifacts:
+        - image: catalyst
+          custom:
+            buildCommand: docker buildx build -f .pipeline/blubber.yaml --target debug -t $IMAGE .
+
 deploy:
   helm:
     releases:

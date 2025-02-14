@@ -27,7 +27,7 @@ EOF
 helm repo add bitnami https://charts.bitnami.com/bitnami
 
 if [[ $1 == "debug" ]]; then
-  APP_DEBUG=true skaffold debug
+  skaffold debug -p debug
 else
-  APP_DEBUG=false skaffold dev
+  skaffold dev
 fi
