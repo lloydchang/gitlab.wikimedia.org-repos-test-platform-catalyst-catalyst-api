@@ -19,8 +19,6 @@ if [[ $(minikube addons list -o json | jq -r .ingress.Status) != "enabled" ]]; t
 fi
 
 cat <<EOF > _skaffold_env.yaml
-app:
-  b64Kubeconfig: $(kubectl config view --flatten | base64 | tr -d '\n')
 ingress:
   hostname: catalyst.$(minikube ip).nip.io
 EOF

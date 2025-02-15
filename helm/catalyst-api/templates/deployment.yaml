@@ -1,3 +1,60 @@
+{{ if .Values.app.useServiceAccount }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-sa
+  namespace: {{ .Release.Namespace }}
+---
+# Role for target environment namespace - full permissions
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-env-role
+  namespace: {{ .Values.app.k8sEnvNamespace }}
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+# Binding for target environment namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-env-binding
+  namespace: {{ .Values.app.k8sEnvNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-env-role
+subjects:
+- kind: ServiceAccount
+  name: {{ .Release.Name }}-sa
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-role
+rules:
+- apiGroups: [""]
+  resources: ["persistentvolumes"]
+  verbs: ["create", "delete", "get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-role
+subjects:
+- kind: ServiceAccount
+  name: {{ .Release.Name }}-sa
+  namespace: {{ .Release.Namespace }}
+{{ end }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,6 +69,7 @@ spec:
       labels:
         app: catalyst-api
     spec:
+      serviceAccountName: {{ .Release.Name }}-sa
       volumes:
         - name: catalyst-data
           persistentVolumeClaim:
@@ -37,6 +95,8 @@ spec:
           value: "/app/run/catalyst/kubeconfig.yaml"
         - name: K8S_ENV_NAMESPACE
           value: "{{ .Values.app.k8sEnvNamespace }}"
+        - name: K8S_USE_SERVICE_ACCOUNT
+          value: "{{ .Values.app.useServiceAccount }}"
         volumeMounts:
         - name: catalyst-data
           mountPath: /app/run/catalyst
@@ -50,6 +110,7 @@ spec:
           initialDelaySeconds: 3
           periodSeconds: 60
       initContainers:
+      {{- if .Values.app.b64Kubeconfig }}
       - name: inject-kubeconfig
         image: docker-registry.wikimedia.org/bookworm:latest
         env:
@@ -59,6 +120,7 @@ spec:
         - name: catalyst-data
           mountPath: /app/run/catalyst
         command: ["bash", "-ec", 'echo "$KUBECONFIG" | base64 -d >/app/run/catalyst/kubeconfig.yaml']
+      {{- end }}
       - name: wait-for-mariadb
         image: mariadb:10.5
         command:

@@ -3,12 +3,14 @@ package kubernetes
 import (
 	"context"
 	"io"
+	"os"
 
 	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
@@ -26,7 +28,13 @@ type KubeWrapperImp struct {
 }
 
 func NewKubeWrapper(kubeConfig string) KubeClientWrapper {
-	config, err := clientcmd.BuildConfigFromFlags("", kubeConfig)
+	var config *rest.Config
+	var err error
+	if os.Getenv("K8S_USE_SERVICE_ACCOUNT") == "true" {
+		config, err = rest.InClusterConfig()
+	} else {
+		config, err = clientcmd.BuildConfigFromFlags("", kubeConfig)
+	}
 	utils.HandleError(err)
 	kubeClient, err := kubernetes.NewForConfig(config)
 	utils.HandleError(err)

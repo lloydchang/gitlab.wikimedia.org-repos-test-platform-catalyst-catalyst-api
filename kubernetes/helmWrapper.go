@@ -27,8 +27,11 @@ type HelmWrapperImp struct {
 
 func NewHelmWrapper(kubeConfig string) HelmClientWrapper {
 	settings := cli.New()
-	settings.KubeConfig = kubeConfig
 	settings.SetNamespace(namespace)
+
+	if os.Getenv("K8S_USE_SERVICE_ACCOUNT") != "true" {
+		settings.KubeConfig = kubeConfig
+	}
 
 	actionConfig := &action.Configuration{}
 	err := actionConfig.Init(
