@@ -127,7 +127,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 		if done {
 			return
 		}
-		time.Sleep(15 * time.Second)
+		time.Sleep(2 * time.Second)
 	}
 }
 
