@@ -7,9 +7,13 @@ charts:
     gitRepo: https://gitlab.wikimedia.org/repos/test-platform/catalyst/ci-charts
     directory: mediawiki
     catalystDefaults:
-      reposCache:
-        use: true
-        wikiRepos: /mnt/k3s-data/wiki-repos
+      caches:
+        wikiRepos:
+          use: true
+          path: /mnt/k3s-data/wiki-repos
+        build:
+          use: true
+          path: /mnt/k3s-data/build-cache
   - name: wikifunctions
     description: "mediawiki plus wikilambda"
     gitRepo: https://gitlab.wikimedia.org/repos/abstract-wiki/aw-ci-chart
