@@ -1,6 +1,11 @@
 {{ if .Values.app.useServiceAccount }}
 ---
 apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.app.k8sEnvNamespace  }}
+---
+apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: {{ .Release.Name }}-sa
