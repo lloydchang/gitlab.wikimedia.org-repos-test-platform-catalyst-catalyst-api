@@ -102,7 +102,11 @@ func (chartConfig *ChartConfig) download() (*chart.Chart, error) {
 	useLocalCharts := utils.GetEnv("USE_LOCAL_CHARTS", "false")
 	if skipDownload, _ := strconv.ParseBool(useLocalCharts); skipDownload {
 		chartPath := filepath.Join(chartsLocation, chartConfig.Directory)
-		return loader.Load(chartPath)
+		chrt, err := loader.Load(chartPath)
+		if err != nil {
+			return nil, errors.New(err)
+		}
+		return chrt, nil
 	}
 
 	chartDir, err := os.MkdirTemp(chartsLocation, "remoteChart")
@@ -139,7 +143,11 @@ func (chartConfig *ChartConfig) download() (*chart.Chart, error) {
 	}
 
 	chartPath := filepath.Join(chartDir, trimmedRemoteDir)
-	return loader.Load(chartPath)
+	chrt, err := loader.Load(chartPath)
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return chrt, nil
 }
 
 func (chartConfig *ChartConfig) extract(chartArchive *io.ReadCloser, dst string) error {

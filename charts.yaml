@@ -20,3 +20,6 @@ charts:
     catalystDefaults:
       functionEvaluator:
         enableAppArmor: false
+      reposCache:
+        use: true
+        wikiRepos: /mnt/k3s-data/wiki-repo
