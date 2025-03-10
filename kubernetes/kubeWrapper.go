@@ -19,8 +19,9 @@ import (
 type KubeClientWrapper interface {
 	InjectClient(client *kubernetes.Clientset)
 	EnsureNamespace()
+	GetPod(namespace string, name string, options metav1.GetOptions) (*v1.Pod, error)
 	GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error)
-	StreamPodLogs(namespace string, podName string, options *v1.PodLogOptions) (io.ReadCloser, error)
+	GetPodLogs(namespace string, podName string, options *v1.PodLogOptions) (io.ReadCloser, error)
 }
 
 type KubeWrapperImp struct {
@@ -63,7 +64,7 @@ func (wi *KubeWrapperImp) EnsureNamespace() {
 	}
 }
 
-func (wi *KubeWrapperImp) StreamPodLogs(
+func (wi *KubeWrapperImp) GetPodLogs(
 	namespace string,
 	podName string,
 	options *v1.PodLogOptions,
@@ -73,6 +74,14 @@ func (wi *KubeWrapperImp) StreamPodLogs(
 		return nil, errors.New(err)
 	}
 	return stream, nil
+}
+
+func (wi *KubeWrapperImp) GetPod(namespace string, name string, options metav1.GetOptions) (*v1.Pod, error) {
+	pod, err := wi.client.CoreV1().Pods(namespace).Get(context.TODO(), name, options)
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return pod, nil
 }
 
 func (wi *KubeWrapperImp) GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error) {

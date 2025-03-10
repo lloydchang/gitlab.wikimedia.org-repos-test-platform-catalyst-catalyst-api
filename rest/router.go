@@ -27,7 +27,7 @@ type Router struct {
 	hash   crypto.Hash
 	auth   *Auth
 	access *Access
-	envSvc *service.EnvironmentService
+	hc     *kubernetes.HelmClient
 	ct     *service.Catalyst
 }
 
@@ -36,7 +36,7 @@ func NewRouter(
 	hash crypto.Hash,
 	auth *Auth,
 	access *Access,
-	envSvc *service.EnvironmentService,
+	hc *kubernetes.HelmClient,
 	ct *service.Catalyst,
 ) *Router {
 	return &Router{
@@ -44,7 +44,7 @@ func NewRouter(
 		hash:   hash,
 		auth:   auth,
 		access: access,
-		envSvc: envSvc,
+		hc:     hc,
 		ct:     ct,
 	}
 }
@@ -84,7 +84,7 @@ func (r *Router) setUpRouter() *gin.Engine {
 
 	customValidator = validation.SetupCustomValidations(validation.Context{
 		KnownCharts: r.kchrts,
-		EnvService:  r.envSvc,
+		HelmClient:  r.hc,
 	})
 
 	return router
@@ -96,7 +96,7 @@ func (r *Router) createEnv(c *gin.Context) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
-	if _, err := customValidator.ValidateEnvParameters(&env); err != nil {
+	if _, err := customValidator.ValidateEnvChart(&env); err != nil {
 		handleError(c, err)
 		return
 	}
@@ -166,6 +166,12 @@ func (r *Router) getEnvs(c *gin.Context) {
 }
 
 func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
+	env, err := r.ct.GetEnvironment(id)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
 	var containerNames []service.StreamParams
 	for _, streamParam := range streamParams {
 		params, err := parseStreamQueryParam(streamParam)
@@ -173,16 +179,21 @@ func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
 			handleError(c, err)
 			return
 		}
+		if err := customValidator.ValidateContainer(env, params); err != nil {
+			handleError(c, err)
+			return
+		}
 		containerNames = append(containerNames, params)
 	}
+
 	c.Stream(func(w io.Writer) bool {
 		r.ct.StreamContainerLogs(
-			id,
+			env,
 			containerNames,
 			func(err error) {
 				handleError(c, err)
 			},
-			func(logs kubernetes.PodContainerLogs) {
+			func(logs kubernetes.ContainerLogs) {
 				c.SSEvent("containerLogs", logs)
 				c.Writer.Flush()
 			},

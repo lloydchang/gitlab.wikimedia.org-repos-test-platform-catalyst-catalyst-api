@@ -55,7 +55,7 @@ func WireUpCatalyst(s *Singletons, bd BackendDependencies) {
 		s.HashFunction,
 		s.Auth,
 		s.Access,
-		s.EnvService,
+		s.HelmClient,
 		s.Catalyst,
 	)
 }

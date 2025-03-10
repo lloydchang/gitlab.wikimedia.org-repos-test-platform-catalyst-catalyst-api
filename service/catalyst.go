@@ -178,7 +178,7 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 			if err != nil {
 				return nil, err
 			}
-			logs = append(logs, pLogs...)
+			logs = append(logs, *pLogs)
 		}
 	}
 
@@ -186,22 +186,16 @@ func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
 }
 
 func (c *Catalyst) StreamContainerLogs(
-	id uint,
+	env *model.Environment,
 	containerNames []StreamParams,
 	notifyError func(error),
-	notifyEvent func(kubernetes.PodContainerLogs),
+	notifyEvent func(kubernetes.ContainerLogs),
 ) {
 	logsTerminated := 0
 	numContainers := 0
 	errChan := make(chan error)
-	logChan := make(chan kubernetes.PodContainerLogs)
+	logChan := make(chan kubernetes.ContainerLogs)
 	termChan := make(chan int)
-
-	env, err := c.GetEnvironment(id)
-	if err != nil {
-		notifyError(err)
-		return
-	}
 
 	for _, name := range containerNames {
 		pods, err := c.k8s.GetPods("app=" + env.ReleaseName + "-" + name.AppName)
@@ -210,27 +204,37 @@ func (c *Catalyst) StreamContainerLogs(
 			return
 		}
 		if len(pods.Items) == 0 {
-			notifyError(catalystError.UnknownPod{
-				Err: errors.Errorf("could not find any pods matching label '%s-%s' for environment '%s'",
-					env.ReleaseName, name.AppName, env.ReleaseName),
-			})
+			notifyError(
+				errors.Errorf(
+					"could not find any pods matching label 'app={release_name}-%s' even"+
+						" though the chart declares it. Something went wrong on the K8s side",
+					name.AppName,
+				),
+			)
+			return
+		}
+		if len(pods.Items) > 1 {
+			notifyError(
+				errors.Errorf(
+					"found multiple pods matching label 'app={release_name}-%s'."+
+						" The chart is not fully compatible with Catalyst",
+					name.AppName,
+				),
+			)
 			return
 		}
 
-		for _, foundPod := range pods.Items {
-			// assign the value to be used in go func
-			containerName := name.ContainerName
-			pod := foundPod
-			numContainers++
-			go func() {
-				err = c.k8s.StreamContainerLogs(&pod, containerName, logChan)
-				if err != nil {
-					errChan <- err
-				}
-				logsTerminated++
-				termChan <- logsTerminated
-			}()
-		}
+		pod := pods.Items[0]
+		// Create a new var here to prevent the function we pass to the goroutine from seeing
+		// changes to the `name` loop var. This happens because that function is a closure. See
+		// https://go.dev/tour/moretypes/25
+		containerName := name.ContainerName
+		numContainers++
+		go func() {
+			c.k8s.StreamContainerLogs(pod.Name, containerName, logChan, errChan)
+			logsTerminated++
+			termChan <- logsTerminated
+		}()
 	}
 
 	for {

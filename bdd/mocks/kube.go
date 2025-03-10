@@ -23,6 +23,7 @@ import (
 type MockKubeClientWrapper struct {
 	ctrl     *gomock.Controller
 	recorder *MockKubeClientWrapperMockRecorder
+	isgomock struct{}
 }
 
 // MockKubeClientWrapperMockRecorder is the mock recorder for MockKubeClientWrapper.
@@ -54,6 +55,36 @@ func (mr *MockKubeClientWrapperMockRecorder) EnsureNamespace() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnsureNamespace", reflect.TypeOf((*MockKubeClientWrapper)(nil).EnsureNamespace))
 }
 
+// GetPod mocks base method.
+func (m *MockKubeClientWrapper) GetPod(namespace, name string, options v10.GetOptions) (*v1.Pod, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPod", namespace, name, options)
+	ret0, _ := ret[0].(*v1.Pod)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPod indicates an expected call of GetPod.
+func (mr *MockKubeClientWrapperMockRecorder) GetPod(namespace, name, options any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPod", reflect.TypeOf((*MockKubeClientWrapper)(nil).GetPod), namespace, name, options)
+}
+
+// GetPodLogs mocks base method.
+func (m *MockKubeClientWrapper) GetPodLogs(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPodLogs", namespace, podName, options)
+	ret0, _ := ret[0].(io.ReadCloser)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPodLogs indicates an expected call of GetPodLogs.
+func (mr *MockKubeClientWrapperMockRecorder) GetPodLogs(namespace, podName, options any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPodLogs", reflect.TypeOf((*MockKubeClientWrapper)(nil).GetPodLogs), namespace, podName, options)
+}
+
 // GetPods mocks base method.
 func (m *MockKubeClientWrapper) GetPods(namespace string, options v10.ListOptions) (*v1.PodList, error) {
 	m.ctrl.T.Helper()
@@ -79,19 +110,4 @@ func (m *MockKubeClientWrapper) InjectClient(client *kubernetes.Clientset) {
 func (mr *MockKubeClientWrapperMockRecorder) InjectClient(client any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InjectClient", reflect.TypeOf((*MockKubeClientWrapper)(nil).InjectClient), client)
-}
-
-// StreamPodLogs mocks base method.
-func (m *MockKubeClientWrapper) StreamPodLogs(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StreamPodLogs", namespace, podName, options)
-	ret0, _ := ret[0].(io.ReadCloser)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// StreamPodLogs indicates an expected call of StreamPodLogs.
-func (mr *MockKubeClientWrapperMockRecorder) StreamPodLogs(namespace, podName, options any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamPodLogs", reflect.TypeOf((*MockKubeClientWrapper)(nil).StreamPodLogs), namespace, podName, options)
 }

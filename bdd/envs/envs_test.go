@@ -6,8 +6,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
 	"testing"
 	"time"
+
+	"helm.sh/helm/v3/pkg/release"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/go-errors/errors"
 	. "github.com/onsi/ginkgo/v2"
@@ -45,6 +51,11 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 				BeforeEach(func() {
 					rc = bdd.Clients[client]
 					env = bdd.CreateDefaultEnvironment(client)
+				})
+
+				AfterEach(func() {
+					// Keep tests from affecting each other
+					os.Unsetenv("CONTAINER_LOGS_TIMEOUT")
 				})
 
 				It("POST /environments", func() {
@@ -159,25 +170,32 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					}
 
 					By("eventually all logs are streamed")
-					mockPodLogsStream(env.ReleaseName, false, 1, false)
+					mockPodLogsStream(env.ReleaseName, false, 1, false, nil)
 					doRequest()
 
 					By("logs from terminated containers are also returned")
-					mockPodLogsStream(env.ReleaseName, true, 1, false)
+					mockPodLogsStream(env.ReleaseName, true, 1, false, nil)
 					doRequest()
 				})
 
 				It("GET /environments/:id/logs?stream=logsPod/logsCont should fail with", func() {
 					By("500 when the logs cannot be retrieved from the cluster")
-					mockPodLogsStream(env.ReleaseName, false, 1, true)
+					mockPodLogsStream(env.ReleaseName, false, 1, true, nil)
 					res, err := rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id))
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusInternalServerError))
+
+					By("503 when logs retrieval times out")
+					toSecs := 0
+					mockPodLogsStream(env.ReleaseName, false, 1, false, &toSecs)
+					res, err = rc.Get(fmt.Sprintf("/environments/%d/logs?stream=logsPod/logsCont", env.Id))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusServiceUnavailable))
 				})
 
 				It("GET /environments/:id/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2", func() {
 					By("logs from multiple containers are streamed")
-					mockPodLogsStream(env.ReleaseName, false, 2, false)
+					mockPodLogsStream(env.ReleaseName, false, 2, false, nil)
 					res, err := rc.Get(fmt.Sprintf(
 						"/environments/%d/logs?stream=logsPod/logsCont&stream=logsPod/logsCont2",
 						env.Id,
@@ -281,13 +299,59 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 	})
 })
 
-func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int, failLogRetrieval bool) {
-	var startedStatus = true
-	var terminatedState v1.ContainerStateTerminated
-	if isTerminated {
-		terminatedState = v1.ContainerStateTerminated{}
+// TODO: A builder similar to the one for envs in bdd/utils.go would be useful
+func mockPodLogsStream(
+	releaseName string,
+	isTerminated bool,
+	numContainers int,
+	failLogRetrieval bool,
+	timeoutSecs *int,
+) {
+	mocks.HelmWrapperMock.EXPECT().GetRelease(
+		gomock.Cond(func(arg any) bool {
+			if actualRelName, ok := arg.(string); ok {
+				return releaseName == actualRelName
+			} else {
+				return false
+			}
+		}),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		return &release.Release{
+				Name: relName,
+				Info: &release.Info{
+					Resources: map[string][]runtime.Object{
+						"Pod": {&unstructured.Unstructured{
+							Object: map[string]any{
+								"items": []any{map[string]any{
+									"metadata": map[string]any{
+										"labels": map[string]any{
+											"app": releaseName + "-logsPod",
+										},
+									},
+									"spec": map[string]any{
+										"initContainers": []any{},
+										"containers": []any{map[string]any{
+											"name": "logsCont",
+										}, map[string]any{
+											"name": "logsCont2",
+										}},
+									},
+								}},
+							},
+						}},
+					},
+				},
+			},
+			nil
+	}).Times(numContainers)
+
+	// If timeoutSecs != nil -> We make the log retrieval bail out after `timeoutSecs`
+	if timeoutSecs != nil {
+		os.Setenv("CONTAINER_LOGS_TIMEOUT", strconv.Itoa(*timeoutSecs))
 	}
 
+	podReadyForLogs := timeoutSecs == nil
 	pod := v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "logsPod",
@@ -296,19 +360,15 @@ func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int,
 			ContainerStatuses: []v1.ContainerStatus{
 				{
 					Name:    "logsCont",
-					Ready:   true,
-					Started: &startedStatus,
-					State: v1.ContainerState{
-						Terminated: &terminatedState,
-					},
+					Ready:   podReadyForLogs,
+					Started: &podReadyForLogs,
+					State:   v1.ContainerState{},
 				},
 				{
 					Name:    "logsCont2",
-					Ready:   true,
-					Started: &startedStatus,
-					State: v1.ContainerState{
-						Terminated: &terminatedState,
-					},
+					Ready:   podReadyForLogs,
+					Started: &podReadyForLogs,
+					State:   v1.ContainerState{},
 				},
 			},
 		},
@@ -323,6 +383,11 @@ func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int,
 			},
 		},
 	}
+	if isTerminated {
+		pod.Status.ContainerStatuses[0].State.Terminated = &v1.ContainerStateTerminated{}
+		pod.Status.ContainerStatuses[1].State.Terminated = &v1.ContainerStateTerminated{}
+	}
+
 	mocks.KubeWrapperMock.EXPECT().GetPods("cat-env", metav1.ListOptions{
 		LabelSelector: "app=" + releaseName + "-logsPod",
 	}).Return(
@@ -332,13 +397,18 @@ func mockPodLogsStream(releaseName string, isTerminated bool, numContainers int,
 		nil,
 	).Times(numContainers)
 
-	mocks.KubeWrapperMock.EXPECT().StreamPodLogs(
-		"cat-env", "logsPod", gomock.Any(),
-	).DoAndReturn(func(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
-		if failLogRetrieval {
-			return nil, errors.Errorf("Oh rats! Could not get logs for pod %s (as expected)", podName)
-		} else {
-			return io.NopCloser(bytes.NewReader([]byte("timestamp text"))), nil
-		}
-	}).Times(numContainers)
+	mocks.KubeWrapperMock.EXPECT().GetPod("cat-env", "logsPod", metav1.GetOptions{}).
+		Return(&pod, nil).Times(numContainers)
+
+	if timeoutSecs == nil {
+		mocks.KubeWrapperMock.EXPECT().GetPodLogs(
+			"cat-env", "logsPod", gomock.Any(),
+		).DoAndReturn(func(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
+			if failLogRetrieval {
+				return nil, errors.Errorf("Oh rats! Could not get logs for pod %s (as expected)", podName)
+			} else {
+				return io.NopCloser(bytes.NewReader([]byte("timestamp text"))), nil
+			}
+		}).Times(numContainers)
+	}
 }

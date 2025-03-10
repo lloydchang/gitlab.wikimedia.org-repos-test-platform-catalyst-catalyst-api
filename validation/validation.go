@@ -26,7 +26,7 @@ type CustomValidations struct {
 
 type Context struct {
 	KnownCharts kubernetes.KnownCharts
-	EnvService  *service.EnvironmentService
+	HelmClient  *kubernetes.HelmClient
 }
 
 func SetupCustomValidations(ctx Context) *CustomValidations {
@@ -42,7 +42,7 @@ func (cv *CustomValidations) ChartIsKnown(chartName string) bool {
 	return ok
 }
 
-func (cv *CustomValidations) ValidateEnvParameters(env *model.Environment) (bool, error) {
+func (cv *CustomValidations) ValidateEnvChart(env *model.Environment) (bool, error) {
 	chartConfig := cv.ctx.KnownCharts.ByName[env.ChartName]
 	chrt, err := chartConfig.LoadInstance(true)
 	if err != nil {
@@ -66,6 +66,58 @@ func (cv *CustomValidations) ValidateEnvParameters(env *model.Environment) (bool
 	}
 
 	return true, nil
+}
+
+// Verifies that the supplied pod and container are declared by the env's Helm release
+func (cv *CustomValidations) ValidateContainer(
+	env *model.Environment,
+	podContainer service.StreamParams,
+) error {
+
+	pods, err := cv.ctx.HelmClient.GetPods(env.ReleaseName)
+	if err != nil {
+		return err
+	}
+
+	relDeclaresPod := false
+	var podInfo any
+	for _, pod := range pods {
+		podInfoRaw, _ := utils.Get(pod, "items")
+		podInfo = podInfoRaw.([]any)[0]
+		podLabels, _ := utils.Get(podInfo, "metadata", "labels")
+		for label, value := range podLabels.(map[string]any) {
+			if label == "app" && value == env.ReleaseName+"-"+podContainer.AppName {
+				relDeclaresPod = true
+				break
+			}
+		}
+	}
+	if !relDeclaresPod {
+		return catalystError.UnknownPod{
+			Err: errors.Errorf(
+				"environment with id '%d' does not declare a pod with label 'app={release_name}-%s'",
+				env.Id, podContainer.AppName,
+			),
+		}
+	}
+
+	initContainersRaw, _ := utils.Get(podInfo, "spec", "initContainers")
+	containersRaw, _ := utils.Get(podInfo, "spec", "containers")
+	initContainers := initContainersRaw.([]any)
+	containers := containersRaw.([]any)
+	for _, container := range append(initContainers, containers...) {
+		actualContainerName, _ := utils.Get(container, "name")
+		if actualContainerName == podContainer.ContainerName {
+			return nil
+		}
+	}
+	return catalystError.UnknownContainer{
+		Err: errors.Errorf(
+			"environment with id '%d' does not declare a container with name '%s'",
+			env.Id,
+			podContainer.ContainerName,
+		),
+	}
 }
 
 func (cv *CustomValidations) knownChart(fl validator.FieldLevel) bool {

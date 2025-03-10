@@ -30,19 +30,11 @@ func (hc *HelmClient) GetRelease(relName string, getResourceInfo bool) (*release
 	return hc.helmWrapper.GetRelease(relName, getResourceInfo)
 }
 
-// GetDeployments Use utils.Get to extract values from the returned nested structures
-func (hc *HelmClient) GetDeployments(relName string) ([]any, error) {
-	var depsAsStruct []any
-	deps, err := hc.getResources(relName, "deployment")
-	if err != nil {
-		return nil, err
-	}
-
-	for _, dep := range deps {
-		depAsStruct := dep.(runtime.Unstructured).UnstructuredContent()
-		depsAsStruct = append(depsAsStruct, depAsStruct)
-	}
-	return depsAsStruct, nil
+func (hc *HelmClient) GetDeployments(relName string) ([]map[string]any, error) {
+	return hc.getResources(relName, "deployment")
+}
+func (hc *HelmClient) GetPods(relName string) ([]map[string]any, error) {
+	return hc.getResources(relName, "pod")
 }
 
 func (hc *HelmClient) DeployChart(env *model.Environment) error {
@@ -84,20 +76,28 @@ func (hc *HelmClient) DeleteRelease(relName string) (*release.UninstallReleaseRe
 	return uninstallRel, nil
 }
 
-func (hc *HelmClient) getResources(relName string, resourceType string) ([]runtime.Object, error) {
+func (hc *HelmClient) getResources(relName string, resourceType string) ([]map[string]any, error) {
 	rel, err := hc.GetRelease(relName, true)
 	if err != nil {
 		return nil, err
 	}
 
-	for resType, resources := range rel.Info.Resources {
-		if !strings.Contains(strings.ToLower(resType), resourceType) {
-			continue
+	var resources []runtime.Object
+	for resType, resrc := range rel.Info.Resources {
+		if strings.Contains(strings.ToLower(resType), resourceType) {
+			resources = resrc
+			break
 		}
-		return resources, nil
+	}
+	if resources == nil {
+		return nil, errors.Errorf(`no resources of type "%s" found`, resourceType)
 	}
 
-	return nil, errors.Errorf(`no resources of type "%s" found`, resourceType)
+	var asMaps []map[string]any
+	for _, resource := range resources {
+		asMaps = append(asMaps, resource.(runtime.Unstructured).UnstructuredContent())
+	}
+	return asMaps, nil
 }
 
 func (hc *HelmClient) releaseExists(relName string) bool {

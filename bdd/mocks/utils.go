@@ -115,7 +115,7 @@ func MockPodLogs(envName string, failLogRetrieval bool) {
 				Name: relName,
 				Info: &release.Info{
 					Resources: map[string][]runtime.Object{
-						"deployment": {&unstructured.Unstructured{
+						"Deployment": {&unstructured.Unstructured{
 							Object: map[string]any{
 								"spec": map[string]any{
 									"selector": map[string]any{
@@ -130,6 +130,7 @@ func MockPodLogs(envName string, failLogRetrieval bool) {
 			nil
 	})
 
+	podReadyForLogs := true
 	pod := v1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "logsPod",
@@ -137,8 +138,9 @@ func MockPodLogs(envName string, failLogRetrieval bool) {
 		Status: v1.PodStatus{
 			ContainerStatuses: []v1.ContainerStatus{
 				{
-					Name:  "logsCont",
-					Ready: true,
+					Name:    "logsCont",
+					Started: &podReadyForLogs,
+					Ready:   podReadyForLogs,
 				},
 			},
 		},
@@ -159,7 +161,10 @@ func MockPodLogs(envName string, failLogRetrieval bool) {
 		nil,
 	)
 
-	KubeWrapperMock.EXPECT().StreamPodLogs(
+	KubeWrapperMock.EXPECT().GetPod("cat-env", "logsPod", metav1.GetOptions{}).
+		Return(&pod, nil)
+
+	KubeWrapperMock.EXPECT().GetPodLogs(
 		"cat-env", "logsPod", gomock.Any(),
 	).DoAndReturn(func(namespace string, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
 		if failLogRetrieval {

@@ -22,6 +22,7 @@ import (
 type MockHelmClientWrapper struct {
 	ctrl     *gomock.Controller
 	recorder *MockHelmClientWrapperMockRecorder
+	isgomock struct{}
 }
 
 // MockHelmClientWrapperMockRecorder is the mock recorder for MockHelmClientWrapper.
