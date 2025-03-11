@@ -96,7 +96,5 @@ func (wi *HelmWrapperImp) UpgradeRelease(
 }
 
 func (wi *HelmWrapperImp) UninstallRelease(relName string) (*release.UninstallReleaseResponse, error) {
-	uninstallClient := action.NewUninstall(wi.actionConfig)
-	uninstallClient.KeepHistory = true
-	return uninstallClient.Run(relName)
+	return action.NewUninstall(wi.actionConfig).Run(relName)
 }
