@@ -46,6 +46,8 @@ bdd-test:
       variables:
         MARIADB_ROOT_PASSWORD: ${BDD_DB_PASSWORD}
         MARIADB_DATABASE: ${BDD_DB_NAME}
+  tags:
+    - memory-optimized
   script:
     - make bdd-ci
 
