@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
-
 	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
+	app1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -41,6 +41,10 @@ func NewKubernetesClient(kubeWrapper KubeClientWrapper) *KubernetesClient {
 		kubeWrapper: kubeWrapper,
 	}
 	return client
+}
+
+func (kc *KubernetesClient) GetDeployment(name string) (*app1.Deployment, error) {
+	return kc.kubeWrapper.GetDeployment(namespace, name, metav1.GetOptions{})
 }
 
 func (kc *KubernetesClient) GetPods(labelSelector string) (*v1.PodList, error) {
@@ -94,6 +98,10 @@ func (kc *KubernetesClient) GetLogs(pod *v1.Pod) (*PodLogs, error) {
 		Pod:        pod.Name,
 		Containers: containerLogs,
 	}, nil
+}
+
+func (kc *KubernetesClient) GetEvents(options metav1.ListOptions) (*v1.EventList, error) {
+	return kc.kubeWrapper.GetEvents(namespace, options)
 }
 
 func (kc *KubernetesClient) getContainerLogs(podName string, containerName string) ([]ContainerLogs, error) {

@@ -20,17 +20,20 @@ var deploymentTimeout, _ = strconv.Atoi(utils.GetEnv("DEPLOYMENT_TIMEOUT", "10")
 type EnvironmentService struct {
 	repo   *persistence.Repository
 	hc     *kubernetes.HelmClient
+	k8s    *kubernetes.KubernetesClient
 	kchrts kubernetes.KnownCharts
 }
 
 func NewEnvironmentService(
 	repo *persistence.Repository,
 	hc *kubernetes.HelmClient,
+	k8s *kubernetes.KubernetesClient,
 	kchrts kubernetes.KnownCharts,
 ) *EnvironmentService {
 	return &EnvironmentService{
 		repo:   repo,
 		hc:     hc,
+		k8s:    k8s,
 		kchrts: kchrts,
 	}
 }
@@ -48,6 +51,44 @@ func MarkAsFailed(repo *persistence.Repository, env *model.Environment, original
 	} else {
 		return originalError
 	}
+}
+
+// CheckForFailedDeploymentResources checks no resources associated to the deployment failed to be
+// created
+func (es *EnvironmentService) CheckForFailedDeploymentResources(env *model.Environment) error {
+	cannotCheckMessage := func(env *model.Environment, err error) {
+		log.Printf(
+			"WARNING: Could not check status of deployment resources for env '%s' due to:\n%v",
+			env.Name,
+			err,
+		)
+	}
+
+	hdeps, err := es.hc.GetDeployments(env.ReleaseName)
+	if err != nil {
+		cannotCheckMessage(env, err)
+	}
+
+	for _, hdep := range hdeps {
+		depName, err := utils.Get(hdep, "metadata", "name")
+		if err != nil {
+			cannotCheckMessage(env, err)
+		}
+		deployment, err := es.k8s.GetDeployment(depName.(string))
+		if err != nil {
+			cannotCheckMessage(env, err)
+		}
+		for _, condition := range deployment.Status.Conditions {
+			if condition.Reason == "FailedCreate" {
+				return errors.Errorf(
+					"environment %s failed. Error condition is:\n%s",
+					env.Name,
+					condition.Message,
+				)
+			}
+		}
+	}
+	return nil
 }
 
 // WaitForDeploymentToSucceed verifies that a K8s deployment finished with all requested replicas
@@ -95,7 +136,17 @@ func (es *EnvironmentService) WaitForDeploymentToSucceed(env *model.Environment)
 			}
 
 			// Even if the Helm release is marked as "deployed", that doesn't mean the deployment
-			// succeeded. We verify the actual status in K8s too
+			// succeeded. We verify the K8s deployments too for:
+			// * Resource creation errors
+			// * Env is running (=all replicas are available) within the required deadline
+			err = es.CheckForFailedDeploymentResources(lockedEnv)
+			if err != nil {
+				rErr := errors.Errorf("resource creation for environment '%s' failed due to:\n%v",
+					lockedEnv.Name,
+					err,
+				)
+				return failDueTo(rErr)
+			}
 			err = es.UpdateStatusUsing(tRep, lockedEnv)
 			if err != nil {
 				return failDueTo(err)

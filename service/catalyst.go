@@ -132,6 +132,13 @@ func (c *Catalyst) CreateEnvironmentAsync(env *model.Environment) error {
 		return c.svc.MarkAsFailed(env, err)
 	}
 
+	// Helm isn't able to detect failures during resource creation, so we go to K8s directly
+	// to check for failure events
+	err = c.svc.CheckForFailedDeploymentResources(env)
+	if err != nil {
+		return c.svc.MarkAsFailed(env, err)
+	}
+
 	go c.svc.WaitForDeploymentToSucceed(env)
 
 	return nil

@@ -10,6 +10,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/release"
+	app1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -19,14 +20,36 @@ import (
 // TODO: A builder here for mocks similar to the one for envs in bdd/utils.go would be useful
 
 type EnvMockConfig struct {
-	EnvName         string
-	CreationDelay   *int // Secs
-	FailChartDeploy bool
+	EnvName              string
+	CreationDelay        *int // Secs
+	FailChartDeploy      bool
+	FailResourceCreation bool
 }
 
 func MockEnvCreation(config *EnvMockConfig) {
 	if config == nil {
 		return
+	}
+	getDefaultHelmRelease := func(relName string) *release.Release {
+		return &release.Release{
+			Name: relName,
+			Info: &release.Info{
+				Status: release.StatusDeployed,
+				Resources: map[string][]runtime.Object{
+					"Deployment": {&unstructured.Unstructured{
+						Object: map[string]any{
+							"metadata": map[string]any{
+								"name": relName + "-deployment",
+							},
+							"status": map[string]any{
+								"replicas":          1,
+								"availableReplicas": 1,
+							},
+						},
+					}},
+				},
+			},
+		}
 	}
 
 	HelmWrapperMock.EXPECT().GetRelease(
@@ -60,50 +83,86 @@ func MockEnvCreation(config *EnvMockConfig) {
 				"Oh dang! Chart deploy for env %s failed (as expected)", config.EnvName,
 			)
 		}
-
-		return &release.Release{Name: relName}, nil
+		return getDefaultHelmRelease(relName), nil
 	})
 
-	if !config.FailChartDeploy {
-		HelmWrapperMock.EXPECT().GetRelease(
-			EnvReleaseMatcher(config.EnvName),
-			true,
-		).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
-			return &release.Release{
-					Name: relName,
-					Info: &release.Info{
-						Status: release.StatusDeployed,
-					},
-				},
-				nil
-		})
-
-		HelmWrapperMock.EXPECT().GetRelease(
-			EnvReleaseMatcher(config.EnvName),
-			true,
-		).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
-			if config.CreationDelay != nil {
-				time.Sleep(time.Duration(*config.CreationDelay) * time.Second)
-			}
-
-			return &release.Release{
-					Name: relName,
-					Info: &release.Info{
-						Resources: map[string][]runtime.Object{
-							"Deployment": {&unstructured.Unstructured{
-								Object: map[string]any{
-									"status": map[string]any{
-										"replicas":          1,
-										"availableReplicas": 1,
-									},
-								},
-							}},
-						},
-					},
-				},
-				nil
-		})
+	if config.FailChartDeploy {
+		return
 	}
+
+	HelmWrapperMock.EXPECT().GetRelease(
+		EnvReleaseMatcher(config.EnvName),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		return getDefaultHelmRelease(relName),
+			nil
+	})
+	KubeWrapperMock.EXPECT().GetDeployment(
+		"cat-env",
+		gomock.Cond(func(arg any) bool {
+			if depName, ok := arg.(string); ok {
+				return strings.HasSuffix(depName, "-deployment")
+			} else {
+				return false
+			}
+		}),
+		gomock.Any(),
+	).DoAndReturn(func(_ string, _ string, _ metav1.GetOptions) (*app1.Deployment, error) {
+		var conds []app1.DeploymentCondition
+		if config.FailResourceCreation {
+			conds = []app1.DeploymentCondition{
+				{
+					Reason:  "FailedCreate",
+					Message: "'Tis but a flesh wound",
+				},
+			}
+		} else {
+			conds = []app1.DeploymentCondition{}
+		}
+		return &app1.Deployment{
+			Status: app1.DeploymentStatus{
+				Conditions: conds,
+			},
+		}, nil
+	})
+
+	if config.FailResourceCreation {
+		return
+	}
+
+	HelmWrapperMock.EXPECT().GetRelease(
+		EnvReleaseMatcher(config.EnvName),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		return getDefaultHelmRelease(relName),
+			nil
+	}).Times(2)
+	KubeWrapperMock.EXPECT().GetDeployment(
+		"cat-env",
+		gomock.Cond(func(arg any) bool {
+			if depName, ok := arg.(string); ok {
+				return strings.HasSuffix(depName, "-deployment")
+			} else {
+				return false
+			}
+		}),
+		gomock.Any(),
+	).Return(&app1.Deployment{
+		Status: app1.DeploymentStatus{
+			Conditions: []app1.DeploymentCondition{},
+		},
+	}, nil)
+
+	HelmWrapperMock.EXPECT().GetRelease(
+		EnvReleaseMatcher(config.EnvName),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		if config.CreationDelay != nil {
+			time.Sleep(time.Duration(*config.CreationDelay) * time.Second)
+		}
+
+		return getDefaultHelmRelease(relName), nil
+	})
 }
 
 func MockPodLogs(envName string, failLogRetrieval bool) {

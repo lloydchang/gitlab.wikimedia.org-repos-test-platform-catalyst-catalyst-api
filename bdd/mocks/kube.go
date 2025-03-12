@@ -14,8 +14,9 @@ import (
 	reflect "reflect"
 
 	gomock "go.uber.org/mock/gomock"
-	v1 "k8s.io/api/core/v1"
-	v10 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	v1 "k8s.io/api/apps/v1"
+	v10 "k8s.io/api/core/v1"
+	v11 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kubernetes "k8s.io/client-go/kubernetes"
 )
 
@@ -55,11 +56,41 @@ func (mr *MockKubeClientWrapperMockRecorder) EnsureNamespace() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EnsureNamespace", reflect.TypeOf((*MockKubeClientWrapper)(nil).EnsureNamespace))
 }
 
+// GetDeployment mocks base method.
+func (m *MockKubeClientWrapper) GetDeployment(namespace, name string, options v11.GetOptions) (*v1.Deployment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeployment", namespace, name, options)
+	ret0, _ := ret[0].(*v1.Deployment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeployment indicates an expected call of GetDeployment.
+func (mr *MockKubeClientWrapperMockRecorder) GetDeployment(namespace, name, options any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeployment", reflect.TypeOf((*MockKubeClientWrapper)(nil).GetDeployment), namespace, name, options)
+}
+
+// GetEvents mocks base method.
+func (m *MockKubeClientWrapper) GetEvents(namespace string, options v11.ListOptions) (*v10.EventList, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEvents", namespace, options)
+	ret0, _ := ret[0].(*v10.EventList)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEvents indicates an expected call of GetEvents.
+func (mr *MockKubeClientWrapperMockRecorder) GetEvents(namespace, options any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEvents", reflect.TypeOf((*MockKubeClientWrapper)(nil).GetEvents), namespace, options)
+}
+
 // GetPod mocks base method.
-func (m *MockKubeClientWrapper) GetPod(namespace, name string, options v10.GetOptions) (*v1.Pod, error) {
+func (m *MockKubeClientWrapper) GetPod(namespace, name string, options v11.GetOptions) (*v10.Pod, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetPod", namespace, name, options)
-	ret0, _ := ret[0].(*v1.Pod)
+	ret0, _ := ret[0].(*v10.Pod)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -71,7 +102,7 @@ func (mr *MockKubeClientWrapperMockRecorder) GetPod(namespace, name, options any
 }
 
 // GetPodLogs mocks base method.
-func (m *MockKubeClientWrapper) GetPodLogs(namespace, podName string, options *v1.PodLogOptions) (io.ReadCloser, error) {
+func (m *MockKubeClientWrapper) GetPodLogs(namespace, podName string, options *v10.PodLogOptions) (io.ReadCloser, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetPodLogs", namespace, podName, options)
 	ret0, _ := ret[0].(io.ReadCloser)
@@ -86,10 +117,10 @@ func (mr *MockKubeClientWrapperMockRecorder) GetPodLogs(namespace, podName, opti
 }
 
 // GetPods mocks base method.
-func (m *MockKubeClientWrapper) GetPods(namespace string, options v10.ListOptions) (*v1.PodList, error) {
+func (m *MockKubeClientWrapper) GetPods(namespace string, options v11.ListOptions) (*v10.PodList, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetPods", namespace, options)
-	ret0, _ := ret[0].(*v1.PodList)
+	ret0, _ := ret[0].(*v10.PodList)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

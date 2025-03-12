@@ -108,6 +108,10 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					By("500 when the chart deployment fails")
 					res, _ = bdd.NewEnvBuilder().ShouldFailWhenDeployingChart().CreateUsing(client)
 					Expect(res).To(HaveHTTPStatus(http.StatusInternalServerError))
+
+					By("500 when resource creation in K8s fails")
+					res, _ = bdd.NewEnvBuilder().ShouldFailWhenCreatingResources().CreateUsing(client)
+					Expect(res).To(HaveHTTPStatus(http.StatusInternalServerError))
 				})
 
 				It("GET /environments/:id", func() {

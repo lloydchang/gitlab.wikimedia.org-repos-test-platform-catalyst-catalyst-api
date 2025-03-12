@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
+	app1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -19,9 +20,11 @@ import (
 type KubeClientWrapper interface {
 	InjectClient(client *kubernetes.Clientset)
 	EnsureNamespace()
+	GetDeployment(namespace string, name string, options metav1.GetOptions) (*app1.Deployment, error)
 	GetPod(namespace string, name string, options metav1.GetOptions) (*v1.Pod, error)
 	GetPods(namespace string, options metav1.ListOptions) (*v1.PodList, error)
 	GetPodLogs(namespace string, podName string, options *v1.PodLogOptions) (io.ReadCloser, error)
+	GetEvents(namespace string, options metav1.ListOptions) (*v1.EventList, error)
 }
 
 type KubeWrapperImp struct {
@@ -64,16 +67,16 @@ func (wi *KubeWrapperImp) EnsureNamespace() {
 	}
 }
 
-func (wi *KubeWrapperImp) GetPodLogs(
+func (wi *KubeWrapperImp) GetDeployment(
 	namespace string,
-	podName string,
-	options *v1.PodLogOptions,
-) (io.ReadCloser, error) {
-	stream, err := wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.Background())
+	name string,
+	options metav1.GetOptions,
+) (*app1.Deployment, error) {
+	dep, err := wi.client.AppsV1().Deployments(namespace).Get(context.TODO(), name, options)
 	if err != nil {
 		return nil, errors.New(err)
 	}
-	return stream, nil
+	return dep, nil
 }
 
 func (wi *KubeWrapperImp) GetPod(namespace string, name string, options metav1.GetOptions) (*v1.Pod, error) {
@@ -90,4 +93,24 @@ func (wi *KubeWrapperImp) GetPods(namespace string, options metav1.ListOptions) 
 		return nil, errors.New(err)
 	}
 	return pods, nil
+}
+
+func (wi *KubeWrapperImp) GetPodLogs(
+	namespace string,
+	podName string,
+	options *v1.PodLogOptions,
+) (io.ReadCloser, error) {
+	stream, err := wi.client.CoreV1().Pods(namespace).GetLogs(podName, options).Stream(context.Background())
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return stream, nil
+}
+
+func (wi *KubeWrapperImp) GetEvents(namespace string, options metav1.ListOptions) (*v1.EventList, error) {
+	events, err := wi.client.CoreV1().Events(namespace).List(context.TODO(), options)
+	if err != nil {
+		return nil, errors.New(err)
+	}
+	return events, nil
 }

@@ -70,6 +70,16 @@ func (b *EnvBuilder) ShouldFailWhenDeployingChart() *EnvBuilder {
 	return b
 }
 
+func (b *EnvBuilder) ShouldFailWhenCreatingResources() *EnvBuilder {
+	if b.creationMockConfig == nil {
+		return b
+	}
+
+	b.creationMockConfig.FailResourceCreation = true
+	b.waitForRunning = false
+	return b
+}
+
 func (b *EnvBuilder) WithCreationDelay(delay *int) *EnvBuilder {
 	if b.creationMockConfig == nil {
 		return b

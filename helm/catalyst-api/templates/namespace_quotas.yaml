@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+    name: {{ .Release.Name }}-{{ .Values.app.k8sEnvNamespace }}-ns-quotas
+    namespace: {{ .Values.app.k8sEnvNamespace }}
+spec:
+  hard:
+    requests.cpu: "8"
+    requests.memory: 28Gi
+    limits.cpu: "10"
+    limits.memory: 30Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+    name: {{ .Release.Name }}-{{ .Values.app.k8sEnvNamespace }}-ns-defaults
+    namespace: {{ .Values.app.k8sEnvNamespace }}
+spec:
+  limits:
+    - default:
+        cpu: 150m
+        memory: 400Mi
+      defaultRequest:
+        cpu: 20m
+        memory: 100Mi
+      type: Container

@@ -37,6 +37,7 @@ func WireUpCatalyst(s *Singletons, bd BackendDependencies) {
 	s.EnvService = service.NewEnvironmentService(
 		s.Repository,
 		s.HelmClient,
+		s.KubernetesClient,
 		s.KnownCharts,
 	)
 	setUpCrypto(s)
