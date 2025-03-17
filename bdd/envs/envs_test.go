@@ -115,17 +115,15 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(HaveHTTPStatus(http.StatusOK))
 
-					bdd.ExtractBody(res, &env)
-					Expect(env.Object).To(SatisfyAll(
+					var resEnv map[string]any
+					bdd.ExtractBody(res, &resEnv)
+					Expect(resEnv).To(SatisfyAll(
 						HaveKeyWithValue("name", env.Name),
 						HaveKeyWithValue("chartName", "mediawiki"),
-						Or(
-							HaveKeyWithValue("status", "starting"),
-							HaveKeyWithValue("status", "running"),
-						),
+						HaveKeyWithValue("status", "running"),
 						HaveKey("values"),
 					))
-					Expect(env.Object["values"]).To(HaveKeyWithValue(
+					Expect(resEnv["values"]).To(HaveKeyWithValue(
 						"mediawikiCore",
 						map[string]any{"ingress": "test.catalyst-qte.wmcloud.org"},
 					))
