@@ -37,10 +37,6 @@ type BaseEnvironment struct {
 
 func (env *Environment) Persistable() {}
 
-func (env *Environment) IsDeleted() bool {
-	return env.Status == EnvDeleted
-}
-
 func (env *Environment) AddChart(chart *chart.Chart) {
 	// Apply overrides from environment to the chart values
 	if len(env.RequestOverrides) > 0 {

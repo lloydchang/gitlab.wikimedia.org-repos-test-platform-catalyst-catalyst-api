@@ -33,7 +33,7 @@ func (a *Access) AuthorizeEnvAccess(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	env, envErr := a.ct.GetEnvironmentDeleted(id, true)
+	env, envErr := a.ct.GetEnvironmentDeleted(id, false, true)
 	if env != nil && env.OwnerId != nil && *currTokenId == *env.OwnerId {
 		if envErr != nil {
 			handleError(c, err)

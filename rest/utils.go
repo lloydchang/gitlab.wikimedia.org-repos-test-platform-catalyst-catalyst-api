@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -20,6 +21,19 @@ func parseIdParam(c *gin.Context) (uint, error) {
 		return 0, catalystError.InvalidId{Err: errors.New(err)}
 	}
 	return id, nil
+}
+
+func parseLatestStatusQueryParam(c *gin.Context) (bool, error) {
+	var err error
+	getLatestStatus := false
+	getLatestStatusParam := c.Request.URL.Query().Get("latestStatus")
+	if getLatestStatusParam != "" {
+		getLatestStatus, err = strconv.ParseBool(getLatestStatusParam)
+		if err != nil {
+			return false, catalystError.InvalidQueryParam{Err: errors.New(err)}
+		}
+	}
+	return getLatestStatus, nil
 }
 
 func parseStreamQueryParam(streamParam string) (service.StreamParams, error) {

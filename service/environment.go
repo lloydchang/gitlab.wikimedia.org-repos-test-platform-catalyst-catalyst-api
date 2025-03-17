@@ -1,19 +1,16 @@
 package service
 
 import (
-	"context"
 	"log"
 	"strconv"
 	"time"
 
-	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
-
 	"github.com/go-errors/errors"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/persistence"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/utils"
-	"gorm.io/gorm/clause"
 	"helm.sh/helm/v3/pkg/release"
 )
 
@@ -53,69 +50,66 @@ func MarkAsFailed(repo *persistence.Repository, env *model.Environment, original
 	}
 }
 
-// UpdateDeploymentStatusFor verifies that a K8s deployment succeeded. Performs active waiting so
-// it should normally be called in its own goroutine
-func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) {
-	timeoutDuration := time.Duration(deploymentTimeout) * time.Minute
-	timeout, cancel := context.WithTimeout(context.Background(), timeoutDuration)
-	defer cancel()
+// WaitForDeploymentToSucceed verifies that a K8s deployment finished with all requested replicas
+// available. Performs active waiting so it should normally be called in its own goroutine
+func (es *EnvironmentService) WaitForDeploymentToSucceed(env *model.Environment) {
 	done := false
 	for {
-		// The transaction and lock handle the possibility of the env being deleted while we wait
-		// for deployment to complete
-		tErr := es.repo.WithTransaction(func(tRep *persistence.Repository) error {
+		// The env can be modified concurrently by other operations, hence the locking transaction
+		tErr := es.repo.WithLockingTransaction(func(tRep *persistence.Repository) error {
+			lockedEnv, err := tRep.GetEnv(env.Id)
+
+			failMessage := func(err error) {
+				log.Printf(
+					"Environment '%s' failed to transition to 'running' due to:\n%v",
+					lockedEnv.Name,
+					err.(catalystError.CatalystError).ErrorStack(),
+				)
+			}
 			failDueTo := func(err error) error {
 				done = true
-				return MarkAsFailed(tRep, env, nil)
+				failMessage(err)
+				return MarkAsFailed(tRep, lockedEnv, nil)
 			}
 
-			// Do not change this to a SHARE lock. It can lead to a subtle deadlock with the
-			// env delete operation. See:
-			// https://dev.mysql.com/doc/refman/5.7/en/innodb-deadlock-example.html
-			// (old version but still applies and clearly explained)
-			tRep.Clauses(clause.Locking{Strength: "UPDATE"}).Find(env)
-
-			tEnv, err := tRep.GetEnv(env.Id)
 			if err != nil {
 				return failDueTo(err)
 			}
 
-			if tEnv.IsDeleted() {
+			// The env might have already been deleted at this stage
+			if lockedEnv.Status == model.EnvDeleted {
 				done = true
 				return nil
 			}
 
-			rel, err := es.hc.GetRelease(env.ReleaseName, true)
+			rel, err := es.hc.GetRelease(lockedEnv.ReleaseName, true)
 			if err != nil {
 				return failDueTo(err)
 			}
-
-			select {
-			case <-timeout.Done():
-				err = errors.Errorf("environment '%s' is not available after %d minutes",
-					env.Name,
-					int(timeoutDuration.Minutes()),
+			if rel.Info.Status != release.StatusDeployed {
+				err = errors.Errorf("deployment for environment '%s' failed. Status is '%v'",
+					lockedEnv.Name,
+					rel.Info.Status,
 				)
 				return failDueTo(err)
-			default:
-				if rel.Info.Status != release.StatusDeployed {
-					err = errors.Errorf("deployment for environment '%s' failed. Status is '%v'",
-						env.Name,
-						rel.Info.Status,
-					)
-					return failDueTo(err)
-				}
+			}
 
-				// Even if the Helm release is marked as "deployed", that doesn't mean the deployment
-				// succeeded. We verify the K8s deployments too
-				if es.allK8sDeploymentsAreAvailable(rel.Name) {
-					env.Status = model.EnvRunning
-					err = tRep.SaveModel(env)
-					if err != nil {
-						return failDueTo(err)
-					}
-					done = true
-				}
+			// Even if the Helm release is marked as "deployed", that doesn't mean the deployment
+			// succeeded. We verify the actual status in K8s too
+			err = es.UpdateStatusUsing(tRep, lockedEnv)
+			if err != nil {
+				return failDueTo(err)
+			}
+			switch lockedEnv.Status {
+			case model.EnvRunning:
+				done = true
+			case model.EnvFailed:
+				done = true
+				err = errors.Errorf("environment '%s' is not available after %d minute(s)",
+					lockedEnv.Name,
+					deploymentTimeout,
+				)
+				failMessage(err)
 			}
 			return nil
 		})
@@ -127,8 +121,50 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 		if done {
 			return
 		}
-		time.Sleep(2 * time.Second)
+		time.Sleep(10 * time.Second)
 	}
+}
+
+func (es *EnvironmentService) UpdateStatus(env *model.Environment) error {
+	return es.UpdateStatusUsing(es.repo, env)
+}
+
+// UpdateStatusUsing useful when called inside an existing transaction running in `repo`
+func (es *EnvironmentService) UpdateStatusUsing(repo *persistence.Repository, env *model.Environment) error {
+	return repo.WithLockingTransaction(func(tRep *persistence.Repository) error {
+		lockedEnv, err := tRep.GetEnv(env.Id)
+		if err != nil {
+			return err
+		}
+
+		status := es.GetCurrentStatus(lockedEnv)
+		if lockedEnv.Status != status {
+			lockedEnv.Status = status
+			err = tRep.SaveModel(lockedEnv)
+			if err == nil {
+				*env = *lockedEnv
+			}
+			return err
+		}
+		return nil
+	})
+}
+
+func (es *EnvironmentService) GetCurrentStatus(env *model.Environment) string {
+	if env.Status == model.EnvDeleted {
+		return model.EnvDeleted
+	}
+
+	envIsRunning := es.allK8sDeploymentsAreAvailable(env.ReleaseName)
+	if envIsRunning {
+		return model.EnvRunning
+	}
+
+	envTimeout := env.CreatedAt.Add(time.Duration(deploymentTimeout) * time.Minute)
+	if env.Status == model.EnvStarting && time.Now().Before(envTimeout) {
+		return model.EnvStarting
+	}
+	return model.EnvFailed
 }
 
 func (es *EnvironmentService) allK8sDeploymentsAreAvailable(relName string) bool {

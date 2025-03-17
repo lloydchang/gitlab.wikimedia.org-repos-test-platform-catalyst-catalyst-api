@@ -46,26 +46,30 @@ type StreamParams struct {
 	ContainerName string
 }
 
-func (c *Catalyst) GetAllEnvironments() (*[]model.Environment, error) {
-	allEnvs, err := c.repo.GetEnvs()
-	if err != nil {
-		return nil, err
-	}
-	return allEnvs, nil
+func (c *Catalyst) GetAllEnvironments(updateStatus bool) (*[]model.Environment, error) {
+	return c.getMultipleEnvs(updateStatus,
+		func(rep *persistence.Repository) (*[]model.Environment, error) {
+			return rep.GetEnvs()
+		},
+	)
 }
 
-func (c *Catalyst) GetEnvironmentsByOwner(ownerId uint) (*[]model.Environment, error) {
-	allEnvs, err := c.repo.GetEnvsByOwner(ownerId)
-	if err != nil {
-		return nil, err
-	}
-	return allEnvs, nil
+func (c *Catalyst) GetEnvironmentsByOwner(ownerId uint, updateStatus bool) (*[]model.Environment, error) {
+	return c.getMultipleEnvs(updateStatus,
+		func(rep *persistence.Repository) (*[]model.Environment, error) {
+			return rep.GetEnvsByOwner(ownerId)
+		},
+	)
 }
 
-func (c *Catalyst) GetEnvironment(id uint) (*model.Environment, error) {
-	return c.GetEnvironmentDeleted(id, false)
+func (c *Catalyst) GetEnvironment(id uint, updateStatus bool) (*model.Environment, error) {
+	return c.GetEnvironmentDeleted(id, updateStatus, false)
 }
-func (c *Catalyst) GetEnvironmentDeleted(id uint, ifDeleted bool) (*model.Environment, error) {
+func (c *Catalyst) GetEnvironmentDeleted(
+	id uint,
+	updateStatus bool,
+	ifDeleted bool,
+) (*model.Environment, error) {
 	env, err := c.repo.GetEnv(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -74,7 +78,15 @@ func (c *Catalyst) GetEnvironmentDeleted(id uint, ifDeleted bool) (*model.Enviro
 		}
 		return nil, err
 	}
-	if env.IsDeleted() {
+
+	if updateStatus {
+		err = c.svc.UpdateStatus(env)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if env.Status == model.EnvDeleted {
 		de := catalystError.DeletedEntry{Err: errors.Errorf("environment %s has been deleted", env.Name)}
 		if ifDeleted {
 			return env, de
@@ -120,13 +132,13 @@ func (c *Catalyst) CreateEnvironmentAsync(env *model.Environment) error {
 		return c.svc.MarkAsFailed(env, err)
 	}
 
-	go c.svc.UpdateDeploymentStatusFor(env)
+	go c.svc.WaitForDeploymentToSucceed(env)
 
 	return nil
 }
 
 func (c *Catalyst) DeleteEnvironment(id uint) error {
-	env, err := c.GetEnvironment(id)
+	env, err := c.GetEnvironment(id, false)
 	if err != nil {
 		return err
 	}
@@ -144,12 +156,7 @@ func (c *Catalyst) DeleteEnvironment(id uint) error {
 	return nil
 }
 
-func (c *Catalyst) GetEnvironmentLogs(id uint) ([]kubernetes.PodLogs, error) {
-	env, err := c.GetEnvironment(id)
-	if err != nil {
-		return nil, err
-	}
-
+func (c *Catalyst) GetEnvironmentLogs(env *model.Environment) ([]kubernetes.PodLogs, error) {
 	deployments, err := c.helm.GetDeployments(env.ReleaseName)
 	if err != nil {
 		return nil, err
@@ -302,4 +309,45 @@ func (c *Catalyst) GetToken(id uint) (*model.Token, error) {
 		return nil, err
 	}
 	return token, nil
+}
+
+func (c *Catalyst) getMultipleEnvs(
+	updateStatus bool,
+	getEnvs func(rep *persistence.Repository) (*[]model.Environment, error),
+) (*[]model.Environment, error) {
+	var err error
+	var envs *[]model.Environment
+	if updateStatus {
+		err = c.repo.WithLockingTransaction(func(tRep *persistence.Repository) error {
+			envs, err = getEnvs(tRep)
+			if err != nil {
+				return err
+			}
+
+			var updatedEnvs []model.Environment
+			for _, env := range *envs {
+				status := c.svc.GetCurrentStatus(&env)
+				if env.Status != status {
+					env.Status = status
+					// Normally we would use `repository.SaveModel` here, but for some reason I
+					// couldn't figure out GORM was trying to do inserts for already existing envs
+					// and failing. So I changed to code to an explicit update
+					sErr := tRep.Model(&env).Updates(env).Error
+					if sErr != nil {
+						err = errors.New(errors.Join(err, sErr))
+					}
+				}
+				updatedEnvs = append(updatedEnvs, env)
+			}
+			envs = &updatedEnvs
+			return err
+		})
+	} else {
+		envs, err = getEnvs(c.repo)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+	return envs, nil
 }

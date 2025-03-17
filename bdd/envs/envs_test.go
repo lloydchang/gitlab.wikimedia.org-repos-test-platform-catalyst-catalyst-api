@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,6 +128,27 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 						"mediawikiCore",
 						map[string]any{"ingress": "test.catalyst-qte.wmcloud.org"},
 					))
+				})
+
+				It("GET /environments/:id?latestStatus=true", func() {
+					var resEnv map[string]any
+					mockEnvK8sFailure(env.Name, 1)
+
+					By("is not required to return the latest status when not requested")
+					res, err = rc.Get(fmt.Sprintf("/environments/%d?latestStatus=false", env.Id))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusOK))
+
+					bdd.ExtractBody(res, &resEnv)
+					Expect(resEnv).To(HaveKeyWithValue("status", "running"))
+
+					By("should return the latest status when requested")
+					res, err = rc.Get(fmt.Sprintf("/environments/%d?latestStatus=true", env.Id))
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusOK))
+
+					bdd.ExtractBody(res, &resEnv)
+					Expect(resEnv).To(HaveKeyWithValue("status", "failed"))
 				})
 
 				It("GET /environments/:id/logs", func() {
@@ -256,6 +278,47 @@ var _ = Describe("Testing environments functionality", Label("Envs"), func() {
 					default:
 						Fail("Unexpected client. This should not have happened")
 					}
+				})
+
+				It("GET /environments?latestStatus=true", func() {
+					var envs []map[string]any
+
+					// Get number of envs first so we can mock correctly
+					res, err = rc.Get("/environments")
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusOK))
+					bdd.ExtractBody(res, &envs)
+					mockEnvK8sFailure(env.Name, len(envs))
+
+					By("is not required to return the latest status when not requested")
+					res, err = rc.Get("/environments/?latestStatus=false")
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusOK))
+
+					bdd.ExtractBody(res, &envs)
+					var foundEnv bool
+					for _, rEnv := range envs {
+						if int(rEnv["id"].(float64)) == env.Id {
+							foundEnv = true
+							Expect(rEnv).To(HaveKeyWithValue("status", "running"))
+						}
+					}
+					Expect(foundEnv).To(BeTrue())
+
+					By("should return the latest status when requested")
+					res, err = rc.Get("/environments/?latestStatus=true")
+					Expect(err).ShouldNot(HaveOccurred())
+					Expect(res).To(HaveHTTPStatus(http.StatusOK))
+
+					bdd.ExtractBody(res, &envs)
+					foundEnv = false
+					for _, rEnv := range envs {
+						if int(rEnv["id"].(float64)) == env.Id {
+							foundEnv = true
+							Expect(rEnv).To(HaveKeyWithValue("status", "failed"))
+						}
+					}
+					Expect(foundEnv).To(BeTrue())
 				})
 
 				It("DELETE /environments/:id", func() {
@@ -410,4 +473,32 @@ func mockPodLogsStream(
 			}
 		}).Times(numContainers)
 	}
+}
+
+func mockEnvK8sFailure(envName string, nrEnvs int) {
+	mocks.HelmWrapperMock.EXPECT().GetRelease(
+		gomock.Any(),
+		true,
+	).DoAndReturn(func(relName string, _ bool) (*release.Release, error) {
+		avReps := 1
+		if strings.HasPrefix(relName, envName) {
+			avReps = 0
+		}
+		return &release.Release{
+				Name: relName,
+				Info: &release.Info{
+					Resources: map[string][]runtime.Object{
+						"Deployment": {&unstructured.Unstructured{
+							Object: map[string]any{
+								"status": map[string]any{
+									"replicas":          1,
+									"availableReplicas": avReps,
+								},
+							},
+						}},
+					},
+				},
+			},
+			nil
+	}).Times(nrEnvs)
 }

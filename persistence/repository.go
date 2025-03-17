@@ -4,6 +4,7 @@ import (
 	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type Persistable interface {
@@ -94,6 +95,16 @@ func (rep *Repository) SoftDeleteEnv(env *model.Environment) error {
 		return errors.New(res.Error)
 	}
 	return nil
+}
+
+func (rep *Repository) WithLockingTransaction(f func(tRep *Repository) error) error {
+	return rep.WithTransaction(func(tRep *Repository) error {
+		// A useful explanation to avoid certain kind of deadlocks when locking:
+		// https://dev.mysql.com/doc/refman/5.7/en/innodb-deadlock-example.html
+		// (old version but still applies and clearly explained)
+		tlRep := Repository{tRep.Clauses(clause.Locking{Strength: "UPDATE"})}
+		return f(&tlRep)
+	})
 }
 
 func (rep *Repository) WithTransaction(f func(tRep *Repository) error) error {

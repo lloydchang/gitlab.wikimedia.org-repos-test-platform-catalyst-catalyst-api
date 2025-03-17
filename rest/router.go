@@ -123,7 +123,13 @@ func (r *Router) getEnv(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	env, err := r.ct.GetEnvironment(id)
+	getLatestStatus, err := parseLatestStatusQueryParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
+	env, err := r.ct.GetEnvironment(id, getLatestStatus)
 	if err != nil {
 		handleError(c, err)
 		return
@@ -151,12 +157,17 @@ func (r *Router) getEnvs(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
+	getLatestStatus, err := parseLatestStatusQueryParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
 
 	var envs *[]model.Environment
 	if *currTokenId == AdminId {
-		envs, err = r.ct.GetAllEnvironments()
+		envs, err = r.ct.GetAllEnvironments(getLatestStatus)
 	} else {
-		envs, err = r.ct.GetEnvironmentsByOwner(*currTokenId)
+		envs, err = r.ct.GetEnvironmentsByOwner(*currTokenId, getLatestStatus)
 	}
 	if err != nil {
 		handleError(c, err)
@@ -165,13 +176,7 @@ func (r *Router) getEnvs(c *gin.Context) {
 	c.JSON(http.StatusOK, envs)
 }
 
-func (r *Router) streamLogs(c *gin.Context, id uint, streamParams []string) {
-	env, err := r.ct.GetEnvironment(id)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
-
+func (r *Router) streamLogs(c *gin.Context, env *model.Environment, streamParams []string) {
 	var containerNames []service.StreamParams
 	for _, streamParam := range streamParams {
 		params, err := parseStreamQueryParam(streamParam)
@@ -211,10 +216,15 @@ func (r *Router) getEnvLogs(c *gin.Context) {
 		return
 	}
 
+	env, err := r.ct.GetEnvironment(id, false)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
 	if len(streamParams) > 0 {
-		r.streamLogs(c, id, streamParams)
+		r.streamLogs(c, env, streamParams)
 	} else {
-		logs, err := r.ct.GetEnvironmentLogs(id)
+		logs, err := r.ct.GetEnvironmentLogs(env)
 		if err != nil {
 			handleError(c, err)
 			return
