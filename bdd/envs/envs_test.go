@@ -319,7 +319,8 @@ func mockPodLogsStream(
 				Name: relName,
 				Info: &release.Info{
 					Resources: map[string][]runtime.Object{
-						"Pod": {&unstructured.Unstructured{
+						// A "Pod(related)" is a pod embedded in some other resource (e.g. a Deployment)
+						"Pod(related)": {&unstructured.Unstructured{
 							Object: map[string]any{
 								"items": []any{map[string]any{
 									"metadata": map[string]any{
@@ -342,7 +343,7 @@ func mockPodLogsStream(
 				},
 			},
 			nil
-	}).Times(numContainers)
+	}).Times(numContainers * 2)
 
 	// If timeoutSecs != nil -> We make the log retrieval bail out after `timeoutSecs`
 	if timeoutSecs != nil {

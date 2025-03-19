@@ -90,7 +90,7 @@ func MockEnvCreation(config *EnvMockConfig) {
 					Name: relName,
 					Info: &release.Info{
 						Resources: map[string][]runtime.Object{
-							"deployment": {&unstructured.Unstructured{
+							"Deployment": {&unstructured.Unstructured{
 								Object: map[string]any{
 									"status": map[string]any{
 										"replicas":          1,

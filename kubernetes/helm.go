@@ -4,7 +4,6 @@ import (
 	"log"
 	"strings"
 
-	"github.com/go-errors/errors"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
 	"helm.sh/helm/v3/pkg/release"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -31,10 +30,17 @@ func (hc *HelmClient) GetRelease(relName string, getResourceInfo bool) (*release
 }
 
 func (hc *HelmClient) GetDeployments(relName string) ([]map[string]any, error) {
-	return hc.getResources(relName, "deployment")
+	return hc.getResources(relName, "Deployment")
 }
-func (hc *HelmClient) GetPods(relName string) ([]map[string]any, error) {
-	return hc.getResources(relName, "pod")
+
+// GetTopLevelPods returns pods that were declared directly as `kind: Pod` in a chart
+func (hc *HelmClient) GetTopLevelPods(relName string) ([]map[string]any, error) {
+	return hc.getResources(relName, "Pod")
+}
+
+// GetRelatedPods returns pods that were declared as part of other resources, e.g. deployments
+func (hc *HelmClient) GetRelatedPods(relName string) ([]map[string]any, error) {
+	return hc.getResources(relName, "Pod(related)")
 }
 
 func (hc *HelmClient) DeployChart(env *model.Environment) error {
@@ -84,13 +90,13 @@ func (hc *HelmClient) getResources(relName string, resourceType string) ([]map[s
 
 	var resources []runtime.Object
 	for resType, resrc := range rel.Info.Resources {
-		if strings.Contains(strings.ToLower(resType), resourceType) {
+		if strings.HasSuffix(resType, resourceType) {
 			resources = resrc
 			break
 		}
 	}
 	if resources == nil {
-		return nil, errors.Errorf(`no resources of type "%s" found`, resourceType)
+		return []map[string]any{}, nil
 	}
 
 	var asMaps []map[string]any

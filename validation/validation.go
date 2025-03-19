@@ -73,26 +73,33 @@ func (cv *CustomValidations) ValidateContainer(
 	env *model.Environment,
 	podContainer service.StreamParams,
 ) error {
-
-	pods, err := cv.ctx.HelmClient.GetPods(env.ReleaseName)
+	pods, err := cv.ctx.HelmClient.GetTopLevelPods(env.ReleaseName)
 	if err != nil {
 		return err
 	}
+	relPods, err := cv.ctx.HelmClient.GetRelatedPods(env.ReleaseName)
+	if err != nil {
+		return err
+	}
+	// Unwrap related pods
+	for _, relPod := range relPods {
+		items, _ := utils.Get(relPod, "items")
+		for _, pod := range items.([]any) {
+			pods = append(pods, pod.(map[string]any))
+		}
+	}
 
-	relDeclaresPod := false
 	var podInfo any
 	for _, pod := range pods {
-		podInfoRaw, _ := utils.Get(pod, "items")
-		podInfo = podInfoRaw.([]any)[0]
-		podLabels, _ := utils.Get(podInfo, "metadata", "labels")
+		podLabels, _ := utils.Get(pod, "metadata", "labels")
 		for label, value := range podLabels.(map[string]any) {
 			if label == "app" && value == env.ReleaseName+"-"+podContainer.AppName {
-				relDeclaresPod = true
+				podInfo = pod
 				break
 			}
 		}
 	}
-	if !relDeclaresPod {
+	if podInfo == nil {
 		return catalystError.UnknownPod{
 			Err: errors.Errorf(
 				"environment with id '%d' does not declare a pod with label 'app={release_name}-%s'",

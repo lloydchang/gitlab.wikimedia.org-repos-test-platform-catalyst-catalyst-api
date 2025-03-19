@@ -133,7 +133,7 @@ func (es *EnvironmentService) UpdateDeploymentStatusFor(env *model.Environment) 
 
 func (es *EnvironmentService) allK8sDeploymentsAreAvailable(relName string) bool {
 	deployments, err := es.hc.GetDeployments(relName)
-	if err != nil {
+	if len(deployments) == 0 || err != nil {
 		return false
 	}
 
