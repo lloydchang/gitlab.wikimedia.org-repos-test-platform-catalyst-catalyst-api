@@ -102,7 +102,7 @@ func (chartConfig *ChartConfig) download() (*chart.Chart, error) {
 	// Local charts are useful during development
 	useLocalCharts := utils.GetEnv("USE_LOCAL_CHARTS", "false")
 	if skipDownload, _ := strconv.ParseBool(useLocalCharts); skipDownload {
-		chartPath := filepath.Join(chartsLocation, chartConfig.Directory)
+		chartPath := filepath.Join(chartsLocation, chartConfig.Name)
 		chrt, err := loader.Load(chartPath)
 		if err != nil {
 			return nil, errors.New(err)
