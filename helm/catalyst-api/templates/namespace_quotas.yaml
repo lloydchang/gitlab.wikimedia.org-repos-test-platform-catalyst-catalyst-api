@@ -5,9 +5,7 @@ metadata:
     namespace: {{ .Values.app.k8sEnvNamespace }}
 spec:
   hard:
-    requests.cpu: "8"
     requests.memory: 28Gi
-    limits.cpu: "10"
     limits.memory: 30Gi
 ---
 apiVersion: v1
