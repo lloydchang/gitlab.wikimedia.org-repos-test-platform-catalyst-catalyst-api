@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-errors/errors"
 	"github.com/go-playground/validator/v10"
+	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/catalystError"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/crypto"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/model"
@@ -73,7 +74,12 @@ func (r *Router) setUpRouter() *gin.Engine {
 	environments.POST("", r.createEnv)
 	environments.GET("/:id", r.access.AuthorizeEnvAccess, r.getEnv)
 	environments.DELETE("/:id", r.access.AuthorizeEnvAccess, r.delEnv)
-	environments.GET("/:id/logs", r.access.AuthorizeEnvAccess, r.getEnvLogs)
+	environments.GET(
+		"/:id/logs",
+		r.access.AuthorizeEnvAccess,
+		r.endpointRequiresHealthyEnv,
+		r.getEnvLogs,
+	)
 
 	apiTokens := api.Group("/apiTokens")
 	// Note that middleware needs to be added before the regular handlers or it won't work
@@ -210,26 +216,23 @@ func (r *Router) streamLogs(c *gin.Context, env *model.Environment, streamParams
 func (r *Router) getEnvLogs(c *gin.Context) {
 	paramPairs := c.Request.URL.Query()
 	streamParams := paramPairs["stream"]
-	id, err := parseIdParam(c)
-	if err != nil {
-		handleError(c, err)
-		return
-	}
 
-	env, err := r.ct.GetEnvironment(id, false)
-	if err != nil {
+	if reqEnv, exists := c.Get("reqEnv"); !exists {
+		err := errors.New("required 'reqEnv' value not found in request context")
 		handleError(c, err)
 		return
-	}
-	if len(streamParams) > 0 {
-		r.streamLogs(c, env, streamParams)
 	} else {
-		logs, err := r.ct.GetEnvironmentLogs(env)
-		if err != nil {
-			handleError(c, err)
-			return
+		env := reqEnv.(*model.Environment)
+		if len(streamParams) > 0 {
+			r.streamLogs(c, env, streamParams)
+		} else {
+			logs, err := r.ct.GetEnvironmentLogs(env)
+			if err != nil {
+				handleError(c, err)
+				return
+			}
+			c.JSON(http.StatusOK, logs)
 		}
-		c.JSON(http.StatusOK, logs)
 	}
 }
 
@@ -292,6 +295,37 @@ func (r *Router) getToken(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, token)
+}
+
+// endpointRequiresHealthyEnv can be added to any endpoint that requires an existing env to be
+// in a healthy state
+func (r *Router) endpointRequiresHealthyEnv(c *gin.Context) {
+	id, err := parseIdParam(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
+	env, err := r.ct.GetEnvironment(id, false)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
+	// model.EnvDeleted is already handled by `r.ct.GetEnvironment` above
+	if env.Status == model.EnvFailed {
+		err = catalystError.EnvNotAvailable{
+			Err: errors.Errorf(
+				"operation not available for environment with id '%d'. Current env status is '%s'",
+				id,
+				env.Status,
+			),
+		}
+		handleError(c, err)
+		return
+	}
+
+	c.Set("reqEnv", env)
 }
 
 func addErrorsToResponse(c *gin.Context) {

@@ -65,7 +65,7 @@ func handleError(c *gin.Context, err error) {
 		_ = c.AbortWithError(http.StatusForbidden, errv)
 	case catalystError.ClientError:
 		_ = c.AbortWithError(http.StatusBadRequest, errv)
-	case catalystError.ContainerNotStarted:
+	case catalystError.ContainerNotStarted, catalystError.EnvNotAvailable:
 		_ = c.AbortWithError(http.StatusServiceUnavailable, errv)
 	case catalystError.CatalystError:
 		//TODO: It would be interesting to look into any library options to use an MDC (Mapped

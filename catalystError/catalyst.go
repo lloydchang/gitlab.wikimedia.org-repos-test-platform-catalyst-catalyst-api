@@ -91,3 +91,15 @@ func (ns ContainerNotStarted) serverError() {}
 func (ns ContainerNotStarted) Error() string { return ns.Err.Error() }
 
 func (ns ContainerNotStarted) ErrorStack() string { return ns.Err.ErrorStack() }
+
+//
+
+type EnvNotAvailable struct {
+	Err *errors.Error
+}
+
+func (ns EnvNotAvailable) serverError() {}
+
+func (ns EnvNotAvailable) Error() string { return ns.Err.Error() }
+
+func (ns EnvNotAvailable) ErrorStack() string { return ns.Err.ErrorStack() }
