@@ -19,6 +19,6 @@ spec:
         cpu: 150m
         memory: 400Mi
       defaultRequest:
-        cpu: 20m
-        memory: 100Mi
+        cpu: 1m
+        memory: 50Mi
       type: Container
