@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os/user"
 
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/kubernetes"
 	"gitlab.wikimedia.org/repos/test-platform/catalyst/catalyst-api/setup"
@@ -13,13 +12,11 @@ var Singletons *setup.Singletons
 
 func main() {
 	Singletons = &setup.Singletons{}
-	usr, _ := user.Current()
-	kubeConfig := utils.GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
 	var helmClientProvider setup.BackendDepProvider = func(s *setup.Singletons) any {
-		return kubernetes.NewHelmClient(kubernetes.NewHelmWrapper(kubeConfig), s.KnownCharts)
+		return kubernetes.NewHelmClient(kubernetes.NewHelmWrapper(), s.KnownCharts)
 	}
 	var kubernetesClientProvider setup.BackendDepProvider = func(_ *setup.Singletons) any {
-		return kubernetes.NewKubernetesClient(kubernetes.NewKubeWrapper(kubeConfig))
+		return kubernetes.NewKubernetesClient(kubernetes.NewKubeWrapper())
 	}
 
 	setup.WireUpCatalyst(

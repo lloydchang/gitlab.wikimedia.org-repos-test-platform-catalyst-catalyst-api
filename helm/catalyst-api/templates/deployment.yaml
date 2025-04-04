@@ -1,4 +1,3 @@
-{{ if .Values.app.useServiceAccount }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -53,7 +52,6 @@ subjects:
 - kind: ServiceAccount
   name: {{ .Release.Name }}-sa
   namespace: {{ .Release.Namespace }}
-{{ end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -91,12 +89,8 @@ spec:
           value: "{{ .Values.mariadb.auth.database }}"
         - name: ADMIN_TOKEN
           value: "{{ .Values.app.adminToken }}"
-        - name: K8S_CONFIG_PATH
-          value: "/app/run/catalyst/kubeconfig.yaml"
         - name: K8S_ENV_NAMESPACE
           value: "{{ .Values.app.k8sEnvNamespace }}"
-        - name: K8S_USE_SERVICE_ACCOUNT
-          value: "{{ .Values.app.useServiceAccount }}"
         volumeMounts:
         - name: catalyst-data
           mountPath: /app/run/catalyst
@@ -110,17 +104,6 @@ spec:
           initialDelaySeconds: 3
           periodSeconds: 60
       initContainers:
-      {{- if .Values.app.b64Kubeconfig }}
-      - name: inject-kubeconfig
-        image: docker-registry.wikimedia.org/bookworm:latest
-        env:
-          - name: KUBECONFIG
-            value: "{{ .Values.app.b64Kubeconfig }}"
-        volumeMounts:
-        - name: catalyst-data
-          mountPath: /app/run/catalyst
-        command: ["bash", "-ec", 'echo "$KUBECONFIG" | base64 -d >/app/run/catalyst/kubeconfig.yaml']
-      {{- end }}
       - name: wait-for-mariadb
         image: mariadb:10.5
         command:

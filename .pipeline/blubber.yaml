@@ -39,7 +39,7 @@ variants:
             command: [make, build]
 
     production:
-      base: docker-registry.wikimedia.org/wikimedia-buster:latest
+      base: docker-registry.wikimedia.org/bookworm:latest
       apt:
         packages:
           - ca-certificates

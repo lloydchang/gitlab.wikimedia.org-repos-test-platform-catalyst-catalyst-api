@@ -30,7 +30,6 @@ from the repo directory and wait for the deployment to become stable.
 - ensures minikube is started with the ingress addon
 - builds a development version of the catalyst-api container images for local use with minikube
 - configures and deploys the catalyst-api helm chart on minikube
-  - adds minikubes kubeconfig to the chart values
   - sets up ingress from your local machine into the cluster
     - open up `_skaffold_env.yaml` `ingress.hostname` to see the URL you can point curl, postman, or your browser to
 - forwards the delve debug port to port 40000 on the local machine

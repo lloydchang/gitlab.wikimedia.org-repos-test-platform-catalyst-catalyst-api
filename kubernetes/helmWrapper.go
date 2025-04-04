@@ -25,12 +25,12 @@ type HelmWrapperImp struct {
 	actionConfig *action.Configuration
 }
 
-func NewHelmWrapper(kubeConfig string) HelmClientWrapper {
+func NewHelmWrapper() HelmClientWrapper {
 	settings := cli.New()
 	settings.SetNamespace(namespace)
 
-	if os.Getenv("K8S_USE_SERVICE_ACCOUNT") != "true" {
-		settings.KubeConfig = kubeConfig
+	if !utils.InCluster() {
+		settings.KubeConfig = utils.GetLocalKubeconfigPath()
 	}
 
 	actionConfig := &action.Configuration{}

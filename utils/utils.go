@@ -2,6 +2,7 @@ package utils
 
 import (
 	"os"
+	"os/user"
 	"strconv"
 
 	"github.com/go-errors/errors"
@@ -65,4 +66,17 @@ func Get(val any, indices ...string) (any, error) {
 		}
 	}
 	return res, nil
+}
+
+// InCluster finds out whether we are running inside a Kubernetes cluster
+func InCluster() bool {
+	_, ok := os.LookupEnv("KUBERNETES_SERVICE_HOST")
+	return ok
+}
+
+// GetLocalKubeconfigPath returns path to a local Kubeconfig. Useful for local development outside
+// of cluster
+func GetLocalKubeconfigPath() string {
+	usr, _ := user.Current()
+	return GetEnv("K8S_CONFIG_PATH", usr.HomeDir+"/.kube/config")
 }
